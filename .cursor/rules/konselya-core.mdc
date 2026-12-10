@@ -1,0 +1,40 @@
+---
+description: KonselyaVisa core — produit, stack, Spring=métier, n8n non-décideur, never-do
+alwaysApply: true
+---
+
+# KonselyaVisa — règles cœur
+
+Tu travailles sur KonselyaVisa (Consular Services Platform).
+
+Source de vérité produit/architecture : `docs/PRD_KonselyaVisa_v2_Optimise_CursorAI.md`.
+Relis-la avant toute décision de conception non déjà tranchée dans `.cursor/rules/`.
+
+## Principe non négociable
+
+**Spring Boot est l'unique source de vérité métier. n8n orchestre autour de cet état,
+il ne prend jamais de décision métier.** Aucune règle d'éligibilité, aucun calcul de
+tarif, aucune transition de statut de dossier ne doit exister dans un workflow n8n.
+
+## Stack
+
+- Backend : Java 21, Spring Boot 3 (Web, Security Resource Server OAuth2/JWT,
+  Data JPA, Validation, Flyway, Actuator, springdoc-openapi), MapStruct, Lombok
+- Frontend : React 18 + TypeScript + Vite, shadcn/ui, Tailwind CSS, TanStack Query v5,
+  Zustand, React Hook Form + Zod, react-i18next
+- PostgreSQL 16 (+ pgcrypto), Redis 7 (cache, rate limiting, verrous), Keycloak, MinIO, n8n, Docker Compose
+
+## Contenu multilingue
+
+- Contenu métier utilisateur final en JSONB `{"fr":"...","pt":"...","en":"..."}`, jamais en colonne texte unique.
+- Messages d'erreur backend via `message_key`, jamais de texte en dur.
+
+## Ce qu'il ne faut jamais faire
+
+- Ne jamais introduire Drools ou un moteur de règles lourd pour le MVP.
+- Ne jamais faire porter une décision métier par n8n.
+- Ne jamais ajouter une dépendance frontend hors shadcn/ui, Tailwind, TanStack Query,
+  Zustand, React Hook Form, Zod, react-i18next sans le signaler explicitement avant.
+- Ne jamais donner au conteneur OCR/IA un accès réseau direct à PostgreSQL — uniquement via l'API Spring Boot.
+
+Pour l'UI : `docs/UX_GUIDELINES.md` et `docs/DESIGN_TOKENS.md`.

@@ -1,0 +1,27 @@
+---
+description: Conventions backend Spring Boot / Flyway / Outbox / PaymentProvider
+globs: **/*.java,**/*.sql
+alwaysApply: false
+---
+
+# Backend Java / SQL
+
+- Toute entité JPA hérite de `BaseEntity` (id UUID, createdAt, updatedAt, createdBy, updatedBy).
+  Ne jamais dupliquer ces champs.
+- Toute réponse de contrôleur passe par `ApiResponse<T>` ou `PageResponse<T>`. Jamais de DTO brut.
+- Mapping entité ↔ DTO via MapStruct uniquement.
+- Migrations de schéma exclusivement via Flyway versionnées. Jamais
+  `spring.jpa.hibernate.ddl-auto=update` hors profil `dev`.
+- Authentification JWT Keycloak avec rotation du refresh token ; ne jamais stocker de token en clair côté serveur.
+- Nouvelle fonctionnalité → **nouveaux fichiers** ; étendre plutôt que réécrire en profondeur,
+  sauf bugfix explicite.
+- Changement d'état métier significatif (`CASE_CREATED`, `DOCUMENT_UPLOADED`,
+  `PAYMENT_COMPLETED`, `CORRECTION_REQUESTED`, `CASE_COMPLETED`) → écrire dans
+  `outbox_events` **dans la même transaction**. Jamais d'HTTP synchrone vers n8n depuis le métier.
+- Publisher outbox = composant séparé (scheduler), retry/backoff, `FAILED` après N tentatives.
+- Règles d'éligibilité / exigences documentaires = données JSONLogic, jamais hardcodées en Java.
+- Un dossier conserve `procedure_versions` de création ; pas de réévaluation silencieuse.
+- Paiement uniquement via interface `PaymentProvider` (`createCheckout`, `verify`, `handleWebhook`).
+- Webhooks paiement idempotents (clé d'idempotence avant tout effet de bord).
+- Pour tables sensibles + RLS : skill `flyway-with-rls`.
+- Tout nouveau module backend touchant la base de données → test d'intégration Testcontainers (PostgreSQL a minima) ; voir aussi `testing.mdc`.

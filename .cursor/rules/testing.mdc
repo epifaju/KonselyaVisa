@@ -1,0 +1,14 @@
+---
+description: Exigences de tests KonselyaVisa (Testcontainers, JSONLogic, Playwright)
+globs: **/*Test*.java,tests/**
+alwaysApply: false
+---
+
+# Tests
+
+- Tout nouveau module backend touchant la base → test d'intégration Testcontainers (PostgreSQL a minima).
+- Toute règle d'éligibilité ajoutée/modifiée → test avec jeu de données représentatif.
+- E2E : Playwright sous `tests/` ; préférer la suite minimale pertinente avant la suite complète.
+- Ne pas affaiblir un test pour le faire passer ; corriger le code ou ajuster le fixture avec justification.
+- Après changements agentiques de config uniquement, la vérif = existence/contenu des fichiers agents
+  (pas besoin de lancer Maven/Playwright sauf si le code applicatif a changé).
