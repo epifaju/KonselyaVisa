@@ -1,0 +1,16 @@
+---
+description: Conventions frontend React / shadcn / i18n / UX KonselyaVisa
+globs: frontend/**/*.ts,frontend/**/*.tsx,frontend/**/*.css,frontend/**/*.json
+alwaysApply: false
+---
+
+# Frontend React
+
+- Stack autorisée : React 18, TypeScript, Vite, shadcn/ui, Tailwind CSS, TanStack Query v5,
+  Zustand, React Hook Form + Zod, react-i18next.
+- Toute dépendance hors cette liste doit être **signalée explicitement** avant ajout.
+- Suivre `docs/UX_GUIDELINES.md` et `docs/DESIGN_TOKENS.md`.
+- i18n utilisateur : français, portugais, anglais (clés dans les locales des portails).
+- Consommer l'API via les clients existants ; respecter `ApiResponse` / `PageResponse` et `message_key`.
+- Pas de logique métier serveur (éligibilité, tarif, transitions de statut) dans le frontend.
+- Préférer les patterns déjà présents dans `frontend/admin-portal` et `frontend/citizen-portal`.

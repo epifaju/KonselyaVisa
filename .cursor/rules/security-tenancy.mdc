@@ -1,0 +1,17 @@
+---
+description: Multi-tenant, RLS, pgcrypto, authz rôle+ownership — critique
+globs: **/*.java,**/*.sql
+alwaysApply: false
+---
+
+# Sécurité & multi-tenant
+
+- Toute table métier (cases, documents, orders, payments, appointments, etc.) porte `organization_id`.
+- Aucune requête JPA/JPQL/native sans filtre Hibernate de tenancy (`TenantContext` depuis JWT).
+  Si contournement nécessaire : l'expliquer et le signaler explicitement (jamais silencieux).
+- Tables sensibles (`cases`, `documents`, `orders`, `payments`) : policy PostgreSQL RLS.
+  Toute migration créant une table sensible inclut sa policy RLS dans le **même** script Flyway.
+- Données d'identité extraites (passeport, etc.) chiffrées (pgcrypto) ; jamais en clair dans
+  les logs applicatifs ni `audit_logs.details_json`.
+- Chaque endpoint dossier/document : `@PreAuthorize` (rôle Keycloak) **et** contrôle de
+  propriété / périmètre organisationnel — le rôle seul ne suffit jamais.
