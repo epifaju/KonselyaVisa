@@ -21,6 +21,9 @@ Relire les changements (diff) et produire des findings classés Critical / High 
 - Alignement PRD / `.cursor/rules`
 - Étendre plutôt que réécrire de gros fichiers sans besoin
 - i18n / `message_key` si surface utilisateur
+- Si UI : `docs/UX_GUIDELINES.md`, tokens (pas de couleur littérale), une action primaire,
+  statuts vert/orange/rouge réservés, densité admin vs mobile-first citoyen, a11y AA,
+  brief `ux-ui-designer` respecté quand il existe
 
 ## Interdits
 

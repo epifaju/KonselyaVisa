@@ -47,5 +47,6 @@ playwright-live-report/
 test-results/
 blob-report/
 
-# Local agent scratch
+# Local agent scratch / worktrees
+.worktrees/
 .superpowers/

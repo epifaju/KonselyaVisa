@@ -64,9 +64,10 @@ public class RedisInfrastructureConfig {
                 KonselyaRedisProperties properties) {
             Duration ttl = properties.getCatalogTtl() == null ? Duration.ofMinutes(2) : properties.getCatalogTtl();
             ObjectMapper cacheMapper = objectMapper.copy();
+            // Records are final: NON_FINAL omits @class on catalog DTOs and cache hits fail.
             cacheMapper.activateDefaultTyping(
                     LaissezFaireSubTypeValidator.instance,
-                    ObjectMapper.DefaultTyping.NON_FINAL,
+                    ObjectMapper.DefaultTyping.EVERYTHING,
                     JsonTypeInfo.As.PROPERTY);
             RedisCacheConfiguration configuration = RedisCacheConfiguration.defaultCacheConfig()
                     .entryTtl(ttl)

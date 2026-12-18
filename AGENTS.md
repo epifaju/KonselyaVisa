@@ -7,7 +7,9 @@ Plateforme multi-pays / multi-procédures / multi-organisations de formalités c
 
 - Produit / architecture : `docs/PRD_KonselyaVisa_v2_Optimise_CursorAI.md`
 - Conventions détaillées : `.cursor/rules/` (ne pas dupliquer ici)
-- UX : `docs/UX_GUIDELINES.md`, `docs/DESIGN_TOKENS.md`
+- UX : `docs/UX_GUIDELINES.md`, `docs/DESIGN_TOKENS.md`, `docs/WHITE_LABEL.md`
+- Design intelligence (recommandations, pas override) : `.cursor/skills/ui-ux-pro-max/`,
+  workflow projet `.cursor/skills/ux-design/SKILL.md`
 
 ## Principe non négociable
 
@@ -23,4 +25,9 @@ il ne prend jamais de décision métier (éligibilité, tarif, transition de sta
 ## Équipe multi-agents
 
 Voir `.cursor/agents/` et la skill `.cursor/skills/ship-feature/SKILL.md` pour
-plan → backend → frontend → tests → review.
+plan → UX (si écran) → backend → frontend → tests → review.
+
+- `ux-ui-designer` : refonte, audit, flux, a11y, tokens. N'écrase pas les docs UX projet
+  avec une palette générée par plugin.
+- `frontend-developer` : implémentation portails (API, Query, i18n, OIDC).
+- Pas de travail parallèle UX + frontend sur les mêmes fichiers.

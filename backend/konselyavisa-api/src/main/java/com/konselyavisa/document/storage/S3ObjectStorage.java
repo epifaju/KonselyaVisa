@@ -43,7 +43,10 @@ public class S3ObjectStorage implements ObjectStorage {
                             .build(),
                     RequestBody.fromBytes(content));
         } catch (S3Exception ex) {
-            log.warn("Object storage put failed");
+            log.warn(
+                    "Object storage put failed status={} code={}",
+                    ex.statusCode(),
+                    ex.awsErrorDetails() == null ? ex.getMessage() : ex.awsErrorDetails().errorCode());
             throw BusinessException.badRequest("error.document.storage_unavailable");
         }
     }

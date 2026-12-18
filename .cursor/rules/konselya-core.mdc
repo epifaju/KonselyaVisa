@@ -37,4 +37,6 @@ tarif, aucune transition de statut de dossier ne doit exister dans un workflow n
   Zustand, React Hook Form, Zod, react-i18next sans le signaler explicitement avant.
 - Ne jamais donner au conteneur OCR/IA un accès réseau direct à PostgreSQL — uniquement via l'API Spring Boot.
 
-Pour l'UI : `docs/UX_GUIDELINES.md` et `docs/DESIGN_TOKENS.md`.
+Pour l'UI : `docs/UX_GUIDELINES.md`, `docs/DESIGN_TOKENS.md`, `docs/WHITE_LABEL.md`.
+Refonte / audit UX : agent `ux-ui-designer` et skill `ux-design`. Les skills plugin UI
+ne remplacent pas ces documents.

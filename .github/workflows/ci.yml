@@ -173,7 +173,15 @@ jobs:
 
       - name: Start the local stack
         working-directory: infrastructure
-        run: docker compose up -d --wait postgres redis keycloak minio backend
+        run: docker compose up -d --build --wait postgres redis keycloak minio mailpit n8n backend
+
+      - name: Import the n8n notification workflow
+        working-directory: infrastructure
+        run: |
+          docker compose up -d --no-deps n8n-init
+          code="$(docker wait konselyavisa-n8n-init)"
+          docker logs konselyavisa-n8n-init
+          test "$code" = "0"
 
       - name: Install portals and Playwright
         run: |

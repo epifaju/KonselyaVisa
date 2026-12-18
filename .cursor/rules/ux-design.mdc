@@ -1,0 +1,21 @@
+---
+description: UX/UI KonselyaVisa — sources design, tokens, portails, cohabitation agents, garde-fous plugins
+globs: frontend/**,packages/design-tokens/**,docs/UX_GUIDELINES.md,docs/DESIGN_TOKENS.md,docs/WHITE_LABEL.md
+alwaysApply: false
+---
+
+# UX / UI
+
+- Sources : `docs/UX_GUIDELINES.md`, `docs/DESIGN_TOKENS.md`, `packages/design-tokens`, `docs/WHITE_LABEL.md`.
+  Les skills plugin (`ui-ux-pro-max`, `ui-styling`, `design-system`, `brand`) recommandent ; elles n'écrasent pas ces docs.
+- Ne pas persister un design system parallèle (`design-system/*/MASTER.md`, `--persist`).
+- Citoyen = mobile-first, une action primaire, statut visible. Admin = densité, clavier, tableaux.
+- Couleurs via tokens uniquement. Vert / orange / rouge = statut métier uniquement.
+  `brandColor` white-label ne remplace que `primary`.
+- Typo : classes `text-caption` … `text-display` ; `font-normal` / `font-medium` seulement.
+- Icônes : `lucide-react`. Pas d'autre famille sans signalement explicite.
+- i18n fr / pt / en ; JSONB + repli `t()` ; `message_key` pour erreurs API.
+- Accessibilité AA, clavier, erreur icône + texte.
+- `ux-ui-designer` : flux, audit, refonte visuelle, tokens. `frontend-developer` : API, Query, i18n, OIDC.
+  Pas de travail parallèle sur les mêmes fichiers.
+- Windows : scripts ui-ux-pro-max avec `python`, pas `python3`.

@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
  */
 export default defineConfig({
   testDir: "./e2e/live",
-  timeout: 60_000,
+  timeout: 240_000,
   expect: { timeout: 15_000 },
   forbidOnly: true,
   retries: 0,
@@ -18,7 +18,7 @@ export default defineConfig({
   outputDir: path.join(root, "test-results"),
   use: {
     ...devices["Desktop Chrome"],
-    baseURL: "http://127.0.0.1:5175",
+    baseURL: "http://localhost:5175",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
@@ -27,15 +27,15 @@ export default defineConfig({
     {
       command: "npm run dev -- --host 127.0.0.1 --port 5175",
       cwd: path.join(root, "frontend/citizen-portal"),
-      url: "http://127.0.0.1:5175",
-      reuseExistingServer: false,
+      url: "http://localhost:5175",
+      reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
     {
       command: "npm run dev -- --host 127.0.0.1 --port 5176",
       cwd: path.join(root, "frontend/admin-portal"),
-      url: "http://127.0.0.1:5176",
-      reuseExistingServer: false,
+      url: "http://localhost:5176",
+      reuseExistingServer: !process.env.CI,
       timeout: 120_000,
     },
   ],

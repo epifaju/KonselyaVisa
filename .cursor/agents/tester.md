@@ -16,6 +16,8 @@ Tu es l'agent de tests KonselyaVisa.
    **sans affaiblir l'intention du test**.
 4. Pour modules DB : privilégier Testcontainers PostgreSQL.
 5. Pour règles JSONLogic : exiger un jeu de données représentatif.
+6. Après changement d'écran ou de parcours UX : rejouer la spec Playwright minimale
+   du portail concerné, sans affaiblir les assertions i18n / `message_key`.
 
 ## Format de sortie
 

@@ -9,6 +9,6 @@ test("l’API répond et l’accueil citoyen s’affiche", async ({ page, reques
 });
 
 test("le portail agent affiche l’écran de connexion", async ({ page }) => {
-  await page.goto("http://127.0.0.1:5176/");
+  await page.goto("http://localhost:5176/");
   await expect(page.getByRole("button", { name: "Se connecter" })).toBeVisible();
 });
