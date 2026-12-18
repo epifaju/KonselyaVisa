@@ -201,10 +201,14 @@ public class ProcedureService {
         if (source != null) {
             version.setPricing(copyRules(source.getPricing()));
             version.setEstimatedInstructionDays(source.getEstimatedInstructionDays());
+            version.setAppointmentRequired(source.isAppointmentRequired());
         }
         if (request.estimatedInstructionDays() != null) {
             validateEstimatedInstructionDays(request.estimatedInstructionDays());
             version.setEstimatedInstructionDays(request.estimatedInstructionDays());
+        }
+        if (request.appointmentRequired() != null) {
+            version.setAppointmentRequired(request.appointmentRequired());
         }
         return procedureVersionMapper.toResponse(procedureVersionRepository.save(version));
     }
@@ -227,6 +231,9 @@ public class ProcedureService {
             validateEstimatedInstructionDays(request.estimatedInstructionDays());
             version.setEstimatedInstructionDays(request.estimatedInstructionDays());
         }
+        if (request.appointmentRequired() != null) {
+            version.setAppointmentRequired(request.appointmentRequired());
+        }
         return procedureVersionMapper.toResponse(version);
     }
 
@@ -237,6 +244,7 @@ public class ProcedureService {
     public ProcedureVersionResponse publish(UUID procedureId, UUID versionId) {
         ProcedureVersion version = getVersion(procedureId, versionId);
         assertDraft(version);
+        EligibilityRulesPublishGuard.requireRules(version.getEligibilityRules());
         eligibilityEvaluator.validate(version.getEligibilityRules());
         validateDocumentRequirements(version.getDocumentRequirements());
         validateEstimatedInstructionDays(version.getEstimatedInstructionDays());
@@ -275,7 +283,8 @@ public class ProcedureService {
         List<ProcedureVersion> visible = includeDrafts
                 ? versions
                 : versions.stream()
-                        .filter(version -> version.getStatus() == ProcedureVersionStatus.PUBLISHED)
+                        .filter(version -> version.getStatus() == ProcedureVersionStatus.PUBLISHED
+                                || version.getStatus() == ProcedureVersionStatus.ARCHIVED)
                         .toList();
         return procedureMapper.toResponse(definition, publishedNumber, visible);
     }

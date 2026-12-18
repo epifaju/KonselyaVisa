@@ -127,6 +127,17 @@ class DocumentReviewServiceTest {
     }
 
     @Test
+    void acceptReplacedDocumentFails() {
+        document.setStatus(DocumentStatus.REPLACED);
+        stubAccessibleDocument();
+
+        assertThatThrownBy(() -> service.accept(caseId, documentId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.document.not_reviewable");
+    }
+
+    @Test
     void requestCorrectionUpdatesCaseAndOutbox() {
         stubAccessibleDocument();
         when(documentResponseFactory.toResponse(document)).thenReturn(dummyResponse(DocumentStatus.CORRECTION_REQUESTED));

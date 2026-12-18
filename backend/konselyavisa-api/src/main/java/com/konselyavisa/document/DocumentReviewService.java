@@ -41,7 +41,7 @@ public class DocumentReviewService {
     public DocumentResponse accept(UUID caseId, UUID documentId) {
         CaseFile caseFile = requireStaffCase(caseId);
         CaseDocument document = requireDocument(caseId, documentId);
-        if (document.getStatus() == DocumentStatus.REJECTED) {
+        if (document.getStatus() == DocumentStatus.REJECTED || document.getStatus() == DocumentStatus.REPLACED) {
             throw BusinessException.badRequest("error.document.not_reviewable");
         }
         document.setStatus(DocumentStatus.ACCEPTED);

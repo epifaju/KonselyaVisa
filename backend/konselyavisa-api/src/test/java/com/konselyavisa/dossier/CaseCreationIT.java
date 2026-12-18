@@ -87,7 +87,7 @@ class CaseCreationIT {
                 ProcedureCategory.VISA,
                 Map.of("fr", "Visa fige", "pt", "Visto congelado", "en", "Frozen visa"),
                 Map.of("fr", "Test de figement de version"),
-                Map.of(),
+                Map.of("==", List.of(Map.of("var", "nationality"), "PT")),
                 List.of(Map.of(
                         "code",
                         "PASSPORT",
@@ -122,7 +122,7 @@ class CaseCreationIT {
         assertThat(checklist.getFirst()).containsEntry("code", "PASSPORT");
 
         ProcedureVersionResponse draftV2 = procedureService.createVersion(
-                procedure.id(), new CreateProcedureVersionRequest(null, Map.of("==", List.of(true, true)), List.of(), null));
+                procedure.id(), new CreateProcedureVersionRequest(null, Map.of("==", List.of(true, true)), List.of(), null, null));
         procedureService.publish(procedure.id(), draftV2.id());
 
         CaseResponse reloaded = caseService.getById(created.id());

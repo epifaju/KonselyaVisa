@@ -3,6 +3,7 @@ import { AlertCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ApiError,
   apiGet,
   apiPost,
   downloadDocument,
@@ -47,6 +48,7 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
   const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [correctionDocId, setCorrectionDocId] = useState<string | null>(null);
+  const [rejectDocId, setRejectDocId] = useState<string | null>(null);
   const [extractionDocId, setExtractionDocId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -105,6 +107,22 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
       invalidate();
     },
   });
+  const reject = useMutation({
+    mutationFn: ({ documentId, reason }: { documentId: string; reason: string }) =>
+      apiPost(token, `/api/v1/cases/${caseId}/documents/${documentId}/reject`, { reason }),
+    onSuccess: () => {
+      setRejectDocId(null);
+      invalidate();
+    },
+  });
+  const completeCase = useMutation({
+    mutationFn: () => apiPost(token, `/api/v1/cases/${caseId}/complete`),
+    onSuccess: invalidate,
+  });
+  const cancelCase = useMutation({
+    mutationFn: () => apiPost(token, `/api/v1/cases/${caseId}/cancel`),
+    onSuccess: invalidate,
+  });
   const extract = useMutation({
     mutationFn: ({ documentId, extractedFields }: { documentId: string; extractedFields: Record<string, string> }) =>
       apiPost(token, `/api/v1/cases/${caseId}/documents/${documentId}/extraction`, {
@@ -124,6 +142,9 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
   });
 
   const item = caseQuery.data;
+  const closureError = [completeCase.error, cancelCase.error, reject.error].find((error) => error instanceof ApiError);
+  const closureKey = closureError instanceof ApiError ? closureError.messageKey : undefined;
+  const caseOpen = item != null && item.status !== "COMPLETED" && item.status !== "CANCELLED";
   const factEntries = Object.entries(item?.applicantFacts ?? {}).filter(
     ([key]) => !key.toLowerCase().includes("passport") && !key.toLowerCase().includes("nationalid"),
   );
@@ -144,10 +165,26 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
           ) : null}
         </div>
       </div>
-      {caseQuery.isError ? (
+      {caseOpen ? (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" disabled={completeCase.isPending} onClick={() => completeCase.mutate()}>
+            {t("case.complete")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={cancelCase.isPending}
+            onClick={() => cancelCase.mutate()}
+          >
+            {t("case.cancelCase")}
+          </Button>
+        </div>
+      ) : null}
+      {caseQuery.isError || closureKey ? (
         <p className="flex items-center gap-2 text-body-sm text-destructive" role="alert">
           <AlertCircle className="h-4 w-4" aria-hidden />
-          {t("common.error")}
+          {closureKey ? t(closureKey, { defaultValue: t("common.error") }) : t("common.error")}
         </p>
       ) : null}
       {item ? <DocumentHashAlertPanel alerts={hashAlertsQuery.data ?? []} onOpenCase={onOpenCase} /> : null}
@@ -199,15 +236,26 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
                 >
                   {t("case.download")}
                 </Button>
-                <Button type="button" size="sm" variant="success" onClick={() => accept.mutate(doc.id)}>
-                  {t("case.accept")}
-                </Button>
-                <Button type="button" size="sm" variant="destructive" onClick={() => setCorrectionDocId(doc.id)}>
-                  {t("case.correct")}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => setExtractionDocId(doc.id)}>
-                  {t("case.extraction.action")}
-                </Button>
+                {caseOpen && doc.status !== "REPLACED" && doc.status !== "REJECTED" ? (
+                  <>
+                    <Button type="button" size="sm" variant="success" onClick={() => accept.mutate(doc.id)}>
+                      {t("case.accept")}
+                    </Button>
+                    <Button type="button" size="sm" variant="destructive" onClick={() => setCorrectionDocId(doc.id)}>
+                      {t("case.correct")}
+                    </Button>
+                  </>
+                ) : null}
+                {caseOpen && (doc.status === "UPLOADED" || doc.status === "CORRECTION_REQUESTED") ? (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setRejectDocId(doc.id)}>
+                    {t("case.reject")}
+                  </Button>
+                ) : null}
+                {caseOpen ? (
+                  <Button type="button" size="sm" variant="outline" onClick={() => setExtractionDocId(doc.id)}>
+                    {t("case.extraction.action")}
+                  </Button>
+                ) : null}
               </div>
               {doc.extractionSource ? (
                 <p className="mt-2 text-caption text-muted-foreground">
@@ -228,6 +276,15 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
                   busy={correct.isPending}
                   onCancel={() => setCorrectionDocId(null)}
                   onSubmit={(reason) => correct.mutate({ documentId: doc.id, reason })}
+                />
+              ) : null}
+              {rejectDocId === doc.id ? (
+                <CorrectionPanel
+                  requirementCode={doc.requirementCode}
+                  busy={reject.isPending}
+                  submitLabelKey="case.sendReject"
+                  onCancel={() => setRejectDocId(null)}
+                  onSubmit={(reason) => reject.mutate({ documentId: doc.id, reason })}
                 />
               ) : null}
             </li>

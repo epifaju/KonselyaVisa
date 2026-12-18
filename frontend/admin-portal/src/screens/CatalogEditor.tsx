@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ApiError,
   apiGet,
   apiPatch,
   apiPost,
@@ -196,6 +197,9 @@ export function CatalogEditor({ token, procedureId, onBack }: Props) {
   }
 
   const busy = saveNames.isPending || saveDraft.isPending || createDraft.isPending || publish.isPending;
+  const actionError = [saveNames.error, saveDraft.error, createDraft.error, publish.error].find(
+    (error): error is ApiError => error instanceof ApiError,
+  );
 
   return (
     <section className="space-y-6">
@@ -384,7 +388,7 @@ export function CatalogEditor({ token, procedureId, onBack }: Props) {
 
       {saveNames.isError || saveDraft.isError || createDraft.isError || publish.isError ? (
         <p className="text-body-sm text-destructive" role="alert">
-          {t("common.error")}
+          {t(actionError?.messageKey ?? "common.error", { defaultValue: t("common.error") })}
         </p>
       ) : null}
     </section>

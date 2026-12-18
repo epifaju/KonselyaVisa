@@ -8,6 +8,8 @@
   "GET /api/v1/cases",
   "GET /api/v1/cases/{id}",
   "GET /api/v1/cases/{id}/history",
+  "POST /api/v1/cases/{caseId}/complete",
+  "POST /api/v1/cases/{caseId}/cancel",
   "POST /api/v1/cases/{caseId}/appointment-holds",
   "POST /api/v1/cases/{caseId}/appointments",
   "GET /api/v1/cases/{caseId}/appointments",

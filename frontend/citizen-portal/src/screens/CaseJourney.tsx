@@ -129,7 +129,7 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
   const item = caseQuery.data;
   const version =
     procedureQuery.data?.versions.find((candidate) => candidate.id === item?.procedureVersionId) ??
-    publishedVersion(procedureQuery.data);
+    (item?.procedureVersionId ? undefined : publishedVersion(procedureQuery.data));
   const requirements = version?.documentRequirements ?? [];
   const docs = docsQuery.data ?? [];
   const order = ordersQuery.data?.[0];
@@ -140,7 +140,9 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
   const errorKey = actionError instanceof ApiError ? actionError.messageKey : undefined;
   const nextAction = item?.nextAction;
   const states = timelineStates(nextAction, item?.status ?? "");
-  const currentIndex = states.indexOf("current");
+  const closed = item?.status === "COMPLETED";
+  const cancelled = item?.status === "CANCELLED";
+  const currentIndex = closed ? 4 : cancelled ? -1 : states.indexOf("current");
   const shortRef = shortCaseReference(item?.reference);
   const openedAt = item?.createdAt
     ? new Intl.DateTimeFormat(lang, { dateStyle: "medium" }).format(new Date(item.createdAt))
@@ -225,7 +227,7 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
                 : ""}
             </p>
           </div>
-          {item.nextActionMessageKey ? (
+          {item.nextActionMessageKey && item.status !== "CANCELLED" ? (
             <span className="rounded-full bg-muted px-3 py-1 text-caption font-medium text-muted-foreground">
               {t(`journey.badge.${item.nextAction}`, {
                 defaultValue: t(item.nextActionMessageKey, { defaultValue: t("cases.nextStep.fallback") }),
@@ -267,6 +269,16 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
           subtitle={appointmentLocation(slots, lang)}
         >
           {appointmentContent}
+        </JourneyCurrentSection>
+      ) : null}
+      {item && closed ? (
+        <JourneyCurrentSection title={t("journey.closedTitle")}>
+          <p className="text-body-sm text-muted-foreground">{t("journey.closedBody")}</p>
+        </JourneyCurrentSection>
+      ) : null}
+      {item && cancelled ? (
+        <JourneyCurrentSection title={t("journey.cancelledTitle")}>
+          <p className="text-body-sm text-muted-foreground">{t("journey.cancelledBody")}</p>
         </JourneyCurrentSection>
       ) : null}
       {item && currentIndex === 3 ? (

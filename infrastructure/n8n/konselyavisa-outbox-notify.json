@@ -32,6 +32,12 @@
             },
             {
               "value2": "CORRECTION_REQUESTED"
+            },
+            {
+              "value2": "CASE_COMPLETED"
+            },
+            {
+              "value2": "CASE_CANCELLED"
             }
           ]
         },
@@ -183,6 +189,82 @@
           "name": "Mailpit SMTP"
         }
       }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst body = raw.body || raw;\nconst payload = body.payload || {};\nconst reference = payload.reference || body.aggregateId || '';\nconst subject = 'Dossier clôturé ' + reference;\nconst text = 'Spring Boot a passé le dossier ' + reference + ' au statut COMPLETED. n8n notifie seulement et ne modifie aucun statut.';\nreturn [{ json: { subject: subject, text: text, html: '<p>' + text + '</p>' } }];\n"
+      },
+      "id": "format-completed",
+      "name": "Format completed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@konselyavisa.local",
+        "toEmail": "notify@konselyavisa.local",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "options": {},
+        "html": "={{ $json.html }}"
+      },
+      "id": "email-completed",
+      "name": "Mail clôture",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        620
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "PLACEHOLDER_SMTP_ID",
+          "name": "Mailpit SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.first().json;\nconst body = raw.body || raw;\nconst payload = body.payload || {};\nconst reference = payload.reference || body.aggregateId || '';\nconst subject = 'Dossier annulé ' + reference;\nconst text = 'Spring Boot a passé le dossier ' + reference + ' au statut CANCELLED. n8n notifie seulement et ne modifie aucun statut.';\nreturn [{ json: { subject: subject, text: text, html: '<p>' + text + '</p>' } }];\n"
+      },
+      "id": "format-cancelled",
+      "name": "Format cancelled",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "noreply@konselyavisa.local",
+        "toEmail": "notify@konselyavisa.local",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "options": {},
+        "html": "={{ $json.html }}"
+      },
+      "id": "email-cancelled",
+      "name": "Mail annulation",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        820
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "PLACEHOLDER_SMTP_ID",
+          "name": "Mailpit SMTP"
+        }
+      }
     }
   ],
   "connections": {
@@ -216,6 +298,20 @@
         [
           {
             "node": "Format relance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format completed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format cancelled",
             "type": "main",
             "index": 0
           }
@@ -256,6 +352,28 @@
         [
           {
             "node": "Mail relance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format completed": {
+      "main": [
+        [
+          {
+            "node": "Mail clôture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format cancelled": {
+      "main": [
+        [
+          {
+            "node": "Mail annulation",
             "type": "main",
             "index": 0
           }

@@ -2,6 +2,7 @@ package com.konselyavisa.dossier;
 
 import com.konselyavisa.appointment.domain.AppointmentStatus;
 import com.konselyavisa.appointment.domain.CaseAppointment;
+import com.konselyavisa.catalog.VersionClosurePolicy;
 import com.konselyavisa.document.domain.CaseDocument;
 import com.konselyavisa.document.domain.DocumentStatus;
 import com.konselyavisa.payment.domain.CaseOrder;
@@ -40,20 +41,24 @@ public final class CaseNextActionResolver {
             }
         }
 
-        OrderStatus payment = latestPaymentStatus(orders);
-        if (payment == null || payment == OrderStatus.CANCELLED) {
-            return CaseNextActionDecision.of(CaseNextAction.PAY, null);
-        }
-        if (payment == OrderStatus.PENDING_PAYMENT) {
-            return CaseNextActionDecision.of(CaseNextAction.PAY, null);
-        }
-        if (payment == OrderStatus.PENDING_MANUAL) {
-            return CaseNextActionDecision.of(CaseNextAction.WAIT_MANUAL_PAYMENT, null);
+        if (VersionClosurePolicy.paymentRequired(caseFile.getProcedureVersion())) {
+            OrderStatus payment = latestPaymentStatus(orders);
+            if (payment == null || payment == OrderStatus.CANCELLED) {
+                return CaseNextActionDecision.of(CaseNextAction.PAY, null);
+            }
+            if (payment == OrderStatus.PENDING_PAYMENT) {
+                return CaseNextActionDecision.of(CaseNextAction.PAY, null);
+            }
+            if (payment == OrderStatus.PENDING_MANUAL) {
+                return CaseNextActionDecision.of(CaseNextAction.WAIT_MANUAL_PAYMENT, null);
+            }
         }
 
-        boolean booked = appointments.stream().anyMatch(item -> item.getStatus() == AppointmentStatus.BOOKED);
-        if (!booked) {
-            return CaseNextActionDecision.of(CaseNextAction.BOOK_APPOINTMENT, null);
+        if (VersionClosurePolicy.appointmentRequired(caseFile.getProcedureVersion())) {
+            boolean booked = appointments.stream().anyMatch(item -> item.getStatus() == AppointmentStatus.BOOKED);
+            if (!booked) {
+                return CaseNextActionDecision.of(CaseNextAction.BOOK_APPOINTMENT, null);
+            }
         }
         return CaseNextActionDecision.of(CaseNextAction.WAIT_PROCESSING, null);
     }

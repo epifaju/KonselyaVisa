@@ -10,7 +10,10 @@
     "accept": "Accept",
     "correct": "Request correction",
     "sendCorrection": "Send correction request",
+    "sendReject": "Confirm rejection",
     "reject": "Reject",
+    "complete": "Close case",
+    "cancelCase": "Cancel case",
     "confirmPayment": "Confirm manual payment",
     "reasonLabel": "Reason (list)",
     "reasonNote": "Optional internal note",
@@ -72,7 +75,8 @@
       "APPOINTMENT_BOOKED": "An appointment was booked.",
       "APPOINTMENT_CANCELLED": "An appointment was cancelled.",
       "CORRECTION_REQUESTED": "A correction was requested.",
-      "CASE_COMPLETED": "The case was closed."
+      "CASE_COMPLETED": "The case was closed.",
+      "CASE_CANCELLED": "The case was cancelled."
     }
   },
   "document": {
@@ -82,6 +86,18 @@
       "expired": "Document has expired",
       "photo_spec": "Photo does not meet requirements",
       "mismatch": "Identity does not match"
+    }
+  },
+  "error": {
+    "catalog": {
+      "eligibility_rules_required": "A procedure cannot be published without an eligibility rule."
+    },
+    "case": {
+      "documents_pending": "Every required document must be accepted before the case can close.",
+      "payment_pending": "Payment must be confirmed before the case can close.",
+      "appointment_pending": "An appointment must be booked before the case can close.",
+      "already_closed": "This case is already closed.",
+      "not_modifiable": "This case can no longer be changed."
     }
   }
 }

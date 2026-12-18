@@ -63,7 +63,7 @@ public class ProcedureController {
     public ApiResponse<ProcedureVersionResponse> createVersion(
             @PathVariable UUID id, @RequestBody(required = false) CreateProcedureVersionRequest request) {
         CreateProcedureVersionRequest body = request == null
-                ? new CreateProcedureVersionRequest(null, null, null, null)
+                ? new CreateProcedureVersionRequest(null, null, null, null, null)
                 : request;
         return ApiResponse.ok(procedureService.createVersion(id, body), "catalog.version.created");
     }

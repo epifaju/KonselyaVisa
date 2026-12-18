@@ -9,6 +9,7 @@ public final class OutboxEventTypes {
     public static final String APPOINTMENT_CANCELLED = "APPOINTMENT_CANCELLED";
     public static final String CORRECTION_REQUESTED = "CORRECTION_REQUESTED";
     public static final String CASE_COMPLETED = "CASE_COMPLETED";
+    public static final String CASE_CANCELLED = "CASE_CANCELLED";
     public static final String DATA_DELETION_REQUESTED = "DATA_DELETION_REQUESTED";
     public static final String DATA_DELETION_COMPLETED = "DATA_DELETION_COMPLETED";
     public static final String ACCOUNT_REGISTERED = "ACCOUNT_REGISTERED";

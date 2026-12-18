@@ -51,6 +51,9 @@ public class ProcedureVersion extends BaseEntity {
     @Column(name = "estimated_instruction_days")
     private Integer estimatedInstructionDays;
 
+    @Column(name = "appointment_required", nullable = false)
+    private boolean appointmentRequired = true;
+
     @Column(name = "published_at")
     private Instant publishedAt;
 }

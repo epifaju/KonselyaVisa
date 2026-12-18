@@ -87,6 +87,19 @@ class CaseNextActionResolverTest {
     }
 
     @Test
+    void waitsWhenTariffIsZeroAndAppointmentIsNotRequired() {
+        CaseFile caseFile = openCase();
+        caseFile.getProcedureVersion().setPricing(Map.of("currency", "EUR", "amountMinor", 0));
+        caseFile.getProcedureVersion().setAppointmentRequired(false);
+        CaseNextActionDecision decision = CaseNextActionResolver.resolve(
+                caseFile,
+                List.of(document("PASSPORT", DocumentStatus.UPLOADED), document("PHOTO", DocumentStatus.UPLOADED)),
+                List.of(),
+                List.of());
+        assertThat(decision.nextAction()).isEqualTo(CaseNextAction.WAIT_PROCESSING);
+    }
+
+    @Test
     void noneWhenClosed() {
         CaseFile caseFile = openCase();
         caseFile.setStatus(CaseStatus.COMPLETED);
@@ -100,6 +113,8 @@ class CaseNextActionResolverTest {
         version.setDocumentRequirements(List.of(
                 Map.of("code", "PASSPORT", "required", true),
                 Map.of("code", "PHOTO", "required", true)));
+        version.setPricing(Map.of("currency", "EUR", "amountMinor", 8500));
+        version.setAppointmentRequired(true);
         CaseFile caseFile = new CaseFile();
         caseFile.setStatus(CaseStatus.CREATED);
         caseFile.setProcedureVersion(version);

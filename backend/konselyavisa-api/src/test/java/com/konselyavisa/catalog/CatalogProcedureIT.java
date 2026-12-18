@@ -95,7 +95,7 @@ class CatalogProcedureIT {
         assertThat(published.status()).isEqualTo(ProcedureVersionStatus.PUBLISHED);
 
         ProcedureVersionResponse second = procedureService.createVersion(
-                created.id(), new CreateProcedureVersionRequest(published.id(), null, null, null));
+                created.id(), new CreateProcedureVersionRequest(published.id(), null, null, null, null));
         assertThat(second.versionNumber()).isEqualTo(2);
         assertThat(second.status()).isEqualTo(ProcedureVersionStatus.DRAFT);
         assertThat(second.eligibilityRules()).containsKey("==");
@@ -103,7 +103,7 @@ class CatalogProcedureIT {
         procedureService.updateVersion(
                 created.id(),
                 second.id(),
-                new UpdateProcedureVersionRequest(Map.of("==", List.of(Map.of("var", "always"), true)), null, null));
+                new UpdateProcedureVersionRequest(Map.of("==", List.of(Map.of("var", "always"), true)), null, null, null));
         ProcedureVersionResponse publishedV2 = procedureService.publish(created.id(), second.id());
         assertThat(publishedV2.status()).isEqualTo(ProcedureVersionStatus.PUBLISHED);
 
@@ -113,7 +113,7 @@ class CatalogProcedureIT {
                 .anyMatch(version ->
                         version.versionNumber() == 1 && version.status() == ProcedureVersionStatus.ARCHIVED);
         assertThatThrownBy(() -> procedureService.updateVersion(
-                        created.id(), published.id(), new UpdateProcedureVersionRequest(Map.of(), List.of(), null)))
+                        created.id(), published.id(), new UpdateProcedureVersionRequest(Map.of(), List.of(), null, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.catalog.version_immutable");

@@ -132,6 +132,15 @@ public class CaseService {
         return caseFile;
     }
 
+    @Transactional
+    public CaseFile requireAccessibleForUpdate(UUID id) {
+        CaseFile caseFile = caseFileRepository
+                .findDetailedByIdForUpdate(id)
+                .orElseThrow(() -> BusinessException.notFound("error.case.not_found"));
+        assertCanView(caseFile);
+        return caseFile;
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<CaseResponse> list(Pageable pageable) {
         Page<CaseFile> page;

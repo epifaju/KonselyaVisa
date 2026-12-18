@@ -4,6 +4,15 @@ export type ApiResponse<T> = {
   data?: T;
 };
 
+export class ApiError extends Error {
+  readonly messageKey: string;
+
+  constructor(messageKey: string) {
+    super(messageKey);
+    this.messageKey = messageKey;
+  }
+}
+
 export type PageResponse<T> = {
   content: T[];
   page: number;
@@ -189,6 +198,7 @@ export type CatalogVersion = {
   eligibilityRules: Record<string, unknown>;
   documentRequirements: CatalogRequirement[];
   pricing?: Record<string, unknown>;
+  appointmentRequired?: boolean;
   publishedAt?: string | null;
 };
 
@@ -251,7 +261,8 @@ async function apiJson<T>(token: string, path: string, init: RequestInit): Promi
     },
   });
   if (!response.ok) {
-    throw new Error(`http_${response.status}`);
+    const json = (await response.json().catch(() => null)) as { messageKey?: string } | null;
+    throw new ApiError(json?.messageKey ?? `http_${response.status}`);
   }
   return (await response.json()) as T;
 }

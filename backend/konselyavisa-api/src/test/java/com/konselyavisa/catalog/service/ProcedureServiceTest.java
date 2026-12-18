@@ -111,6 +111,21 @@ class ProcedureServiceTest {
     }
 
     @Test
+    void publishRejectsEmptyEligibilityRules() {
+        ProcedureVersion version = draftVersion();
+        version.setEligibilityRules(Map.of());
+        when(procedureVersionRepository.findByIdAndProcedureDefinitionId(versionId, procedureId))
+                .thenReturn(Optional.of(version));
+
+        assertThatThrownBy(() -> service.publish(procedureId, versionId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.catalog.eligibility_rules_required");
+        verify(eligibilityEvaluator, never()).validate(any());
+        assertThat(version.getStatus()).isEqualTo(ProcedureVersionStatus.DRAFT);
+    }
+
+    @Test
     void publishPropagatesInvalidEligibilityRules() {
         ProcedureVersion version = draftVersion();
         when(procedureVersionRepository.findByIdAndProcedureDefinitionId(versionId, procedureId))
@@ -290,7 +305,8 @@ class ProcedureServiceTest {
                 new UpdateProcedureVersionRequest(
                         Map.of("!", true),
                         List.of(Map.of("code", "ID", "labelI18n", Map.of("fr", "ID"))),
-                        21));
+                        21,
+                        null));
 
         assertThat(response).isSameAs(mapped);
         assertThat(version.getEstimatedInstructionDays()).isEqualTo(21);
@@ -306,7 +322,7 @@ class ProcedureServiceTest {
                 .thenReturn(Optional.of(published));
 
         assertThatThrownBy(() -> service.updateVersion(
-                        procedureId, versionId, new UpdateProcedureVersionRequest(null, null, null)))
+                        procedureId, versionId, new UpdateProcedureVersionRequest(null, null, null, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.catalog.version_immutable");
@@ -315,7 +331,7 @@ class ProcedureServiceTest {
         when(procedureVersionRepository.findByIdAndProcedureDefinitionId(versionId, procedureId))
                 .thenReturn(Optional.of(draft));
         assertThatThrownBy(() -> service.updateVersion(
-                        procedureId, versionId, new UpdateProcedureVersionRequest(null, null, 400)))
+                        procedureId, versionId, new UpdateProcedureVersionRequest(null, null, 400, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.catalog.estimated_days_invalid");
@@ -337,7 +353,7 @@ class ProcedureServiceTest {
         when(procedureVersionMapper.toResponse(any(ProcedureVersion.class))).thenReturn(mapped);
 
         service.createVersion(
-                procedureId, new CreateProcedureVersionRequest(null, Map.of("==", 1), List.of(), 5));
+                procedureId, new CreateProcedureVersionRequest(null, Map.of("==", 1), List.of(), 5, null));
 
         ArgumentCaptor<ProcedureVersion> versionCaptor = ArgumentCaptor.forClass(ProcedureVersion.class);
         verify(procedureVersionRepository).save(versionCaptor.capture());
@@ -355,6 +371,7 @@ class ProcedureServiceTest {
         published.setDocumentRequirements(List.of(Map.of("code", "ID")));
         published.setPricing(Map.of("currency", "EUR"));
         published.setEstimatedInstructionDays(12);
+        published.setAppointmentRequired(false);
         when(procedureDefinitionRepository.findDetailedById(procedureId)).thenReturn(Optional.of(definition));
         when(procedureVersionRepository.findByProcedureDefinitionIdAndStatus(
                         procedureId, ProcedureVersionStatus.PUBLISHED))
@@ -365,7 +382,7 @@ class ProcedureServiceTest {
         when(procedureVersionMapper.toResponse(any(ProcedureVersion.class)))
                 .thenReturn(org.mockito.Mockito.mock(ProcedureVersionResponse.class));
 
-        service.createVersion(procedureId, new CreateProcedureVersionRequest(null, null, null, null));
+        service.createVersion(procedureId, new CreateProcedureVersionRequest(null, null, null, null, null));
 
         ArgumentCaptor<ProcedureVersion> versionCaptor = ArgumentCaptor.forClass(ProcedureVersion.class);
         verify(procedureVersionRepository).save(versionCaptor.capture());
@@ -373,6 +390,7 @@ class ProcedureServiceTest {
         assertThat(versionCaptor.getValue().getDocumentRequirements()).hasSize(1);
         assertThat(versionCaptor.getValue().getPricing()).containsEntry("currency", "EUR");
         assertThat(versionCaptor.getValue().getEstimatedInstructionDays()).isEqualTo(12);
+        assertThat(versionCaptor.getValue().isAppointmentRequired()).isFalse();
     }
 
     @Test
@@ -401,7 +419,7 @@ class ProcedureServiceTest {
         when(procedureVersionRepository.findByIdAndProcedureDefinitionId(versionId, procedureId))
                 .thenReturn(Optional.of(draft));
         assertThatThrownBy(() -> service.updateVersion(
-                        procedureId, versionId, new UpdateProcedureVersionRequest(null, null, 0)))
+                        procedureId, versionId, new UpdateProcedureVersionRequest(null, null, 0, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.catalog.estimated_days_invalid");

@@ -6,11 +6,18 @@ import { Button } from "@/components/ui/button";
 type Props = {
   requirementCode: string;
   busy?: boolean;
+  submitLabelKey?: string;
   onCancel: () => void;
   onSubmit: (reason: string) => void;
 };
 
-export function CorrectionPanel({ requirementCode, busy, onCancel, onSubmit }: Props) {
+export function CorrectionPanel({
+  requirementCode,
+  busy,
+  submitLabelKey = "case.sendCorrection",
+  onCancel,
+  onSubmit,
+}: Props) {
   const { t } = useTranslation();
   const reasons = reasonsFor(requirementCode);
   const [messageKey, setMessageKey] = useState(reasons[0]?.key ?? "document.correction.unreadable");
@@ -50,7 +57,7 @@ export function CorrectionPanel({ requirementCode, busy, onCancel, onSubmit }: P
       </label>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" variant="destructive" disabled={busy}>
-          {t("case.sendCorrection")}
+          {t(submitLabelKey)}
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={onCancel}>
           {t("common.back")}

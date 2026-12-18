@@ -10,7 +10,10 @@
     "accept": "Accepter",
     "correct": "Demander une correction",
     "sendCorrection": "Envoyer la demande de correction",
+    "sendReject": "Confirmer le rejet",
     "reject": "Rejeter",
+    "complete": "Clôturer le dossier",
+    "cancelCase": "Annuler le dossier",
     "confirmPayment": "Valider le paiement manuel",
     "reasonLabel": "Motif (liste)",
     "reasonNote": "Précision facultative (visible interne)",
@@ -72,7 +75,8 @@
       "APPOINTMENT_BOOKED": "Un rendez-vous a été réservé.",
       "APPOINTMENT_CANCELLED": "Un rendez-vous a été annulé.",
       "CORRECTION_REQUESTED": "Une correction a été demandée.",
-      "CASE_COMPLETED": "Le dossier a été clôturé."
+      "CASE_COMPLETED": "Le dossier a été clôturé.",
+      "CASE_CANCELLED": "Le dossier a été annulé."
     }
   },
   "document": {
@@ -82,6 +86,18 @@
       "expired": "Document périmé",
       "photo_spec": "Photo non conforme",
       "mismatch": "Identité non concordante"
+    }
+  },
+  "error": {
+    "catalog": {
+      "eligibility_rules_required": "Une procédure ne peut pas être publiée sans règle d’éligibilité."
+    },
+    "case": {
+      "documents_pending": "Toutes les pièces exigées doivent être acceptées avant la clôture.",
+      "payment_pending": "Le paiement doit être confirmé avant la clôture.",
+      "appointment_pending": "Un rendez-vous doit être réservé avant la clôture.",
+      "already_closed": "Ce dossier est déjà clos.",
+      "not_modifiable": "Ce dossier ne peut plus être modifié."
     }
   }
 }

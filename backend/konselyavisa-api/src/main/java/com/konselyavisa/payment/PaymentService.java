@@ -131,7 +131,8 @@ public class PaymentService {
         Payment payment = paymentRepository
                 .findDetailedById(paymentId)
                 .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
-        caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
+        CaseFile caseFile = caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
+        assertCaseOpenForPayment(caseFile);
         if (payment.getStatus() != PaymentStatus.PENDING_MANUAL) {
             throw BusinessException.badRequest("error.payment.not_manual");
         }
@@ -166,10 +167,11 @@ public class PaymentService {
         Payment payment = paymentRepository
                 .findDetailedById(paymentId)
                 .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
-        caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
+        CaseFile caseFile = caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
         if (payment.getStatus() == PaymentStatus.COMPLETED) {
             return orderMapper.toResponse(payment.getOrder(), payment);
         }
+        assertCaseOpenForPayment(caseFile);
         PaymentProvider provider = providerRegistry.require(payment.getProviderCode());
         var view = provider.verify(payment.getProviderReference());
         if (view.status() == PaymentStatus.COMPLETED) {
@@ -201,6 +203,10 @@ public class PaymentService {
             }
             return;
         }
+        CaseFile caseFile = payment.getOrder().getCaseFile();
+        if (caseFile.getStatus() == CaseStatus.CANCELLED || caseFile.getStatus() == CaseStatus.COMPLETED) {
+            return;
+        }
         completeIfNeeded(payment);
     }
 
@@ -208,14 +214,23 @@ public class PaymentService {
         if (payment.getStatus() == PaymentStatus.COMPLETED) {
             return;
         }
+        CaseFile caseFile = payment.getOrder().getCaseFile();
+        if (caseFile.getStatus() == CaseStatus.CANCELLED || caseFile.getStatus() == CaseStatus.COMPLETED) {
+            throw BusinessException.badRequest("error.case.not_modifiable");
+        }
         payment.setStatus(PaymentStatus.COMPLETED);
         CaseOrder order = payment.getOrder();
         order.setStatus(OrderStatus.PAID);
-        CaseFile caseFile = order.getCaseFile();
         if (caseFile.getStatus() == CaseStatus.CREATED) {
             caseFile.setStatus(CaseStatus.IN_PROGRESS);
         }
         outboxAppender.appendPaymentCompleted(caseFile.getId(), completedPayload(payment));
+    }
+
+    private static void assertCaseOpenForPayment(CaseFile caseFile) {
+        if (caseFile.getStatus() == CaseStatus.CANCELLED || caseFile.getStatus() == CaseStatus.COMPLETED) {
+            throw BusinessException.badRequest("error.case.not_modifiable");
+        }
     }
 
     private void recordReceipt(Payment payment, String providerCode, String idempotencyKey) {

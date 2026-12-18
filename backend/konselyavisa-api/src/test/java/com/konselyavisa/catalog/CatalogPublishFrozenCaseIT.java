@@ -79,11 +79,11 @@ class CatalogPublishFrozenCaseIT {
                 ProcedureCategory.VISA,
                 Map.of("fr", "Visa catalogue", "pt", "Visto catálogo", "en", "Catalog visa"),
                 Map.of("fr", "v1", "pt", "v1", "en", "v1"),
-                Map.of(),
+                Map.of("==", List.of(Map.of("var", "nationality"), "PT")),
                 List.of(requirement("PASSPORT", "Passeport", "Passaporte", "Passport"))));
         ProcedureVersionResponse firstDraft = created.versions().getFirst();
         procedureService.updateVersion(
-                created.id(), firstDraft.id(), new UpdateProcedureVersionRequest(null, null, 4));
+                created.id(), firstDraft.id(), new UpdateProcedureVersionRequest(null, null, 4, null));
         ProcedureVersionResponse v1 = procedureService.publish(created.id(), firstDraft.id());
 
         CaseResponse openCase = caseService.create(new CreateCaseRequest(
@@ -104,16 +104,17 @@ class CatalogPublishFrozenCaseIT {
                         null));
 
         ProcedureVersionResponse draft = procedureService.createVersion(
-                created.id(), new CreateProcedureVersionRequest(v1.id(), null, null, null));
+                created.id(), new CreateProcedureVersionRequest(v1.id(), null, null, null, null));
         procedureService.updateVersion(
                 created.id(),
                 draft.id(),
                 new UpdateProcedureVersionRequest(
-                        Map.of(),
+                        Map.of("==", List.of(Map.of("var", "nationality"), "PT")),
                         List.of(
                                 requirement("PASSPORT", "Passeport", "Passaporte", "Passport"),
                                 requirement("PHOTO", "Photo", "Foto", "Photo")),
-                        12));
+                        12,
+                        null));
         ProcedureVersionResponse v2 = procedureService.publish(created.id(), draft.id());
         assertThat(v2.status()).isEqualTo(ProcedureVersionStatus.PUBLISHED);
         assertThat(v2.documentRequirements()).hasSize(2);
@@ -133,7 +134,7 @@ class CatalogPublishFrozenCaseIT {
                                 && Integer.valueOf(12).equals(version.estimatedInstructionDays()));
 
         assertThatThrownBy(() -> procedureService.updateVersion(
-                        created.id(), v1.id(), new UpdateProcedureVersionRequest(Map.of(), List.of(), null)))
+                        created.id(), v1.id(), new UpdateProcedureVersionRequest(Map.of(), List.of(), null, null)))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.catalog.version_immutable");

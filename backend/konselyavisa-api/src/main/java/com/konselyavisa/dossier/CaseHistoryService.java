@@ -41,7 +41,8 @@ public class CaseHistoryService {
     }
 
     private static String actorKind(String eventType) {
-        if (OutboxEventTypes.CORRECTION_REQUESTED.equals(eventType)) {
+        if (OutboxEventTypes.CORRECTION_REQUESTED.equals(eventType)
+                || OutboxEventTypes.CASE_CANCELLED.equals(eventType)) {
             return "AGENT";
         }
         if (OutboxEventTypes.PAYMENT_COMPLETED.equals(eventType)

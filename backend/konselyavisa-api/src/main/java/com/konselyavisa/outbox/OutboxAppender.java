@@ -57,6 +57,14 @@ public class OutboxAppender {
         return append(OutboxEventTypes.AGGREGATE_CASE, caseId, OutboxEventTypes.CORRECTION_REQUESTED, payload);
     }
 
+    public OutboxEvent appendCaseCompleted(UUID caseId, Map<String, Object> payload) {
+        return append(OutboxEventTypes.AGGREGATE_CASE, caseId, OutboxEventTypes.CASE_COMPLETED, payload);
+    }
+
+    public OutboxEvent appendCaseCancelled(UUID caseId, Map<String, Object> payload) {
+        return append(OutboxEventTypes.AGGREGATE_CASE, caseId, OutboxEventTypes.CASE_CANCELLED, payload);
+    }
+
     public OutboxEvent appendDataDeletionRequested(UUID requestId, Map<String, Object> payload) {
         return append(OutboxEventTypes.AGGREGATE_PRIVACY, requestId, OutboxEventTypes.DATA_DELETION_REQUESTED, payload);
     }

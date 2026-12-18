@@ -87,6 +87,7 @@ public class DocumentService {
 
         objectStorage.put(storageKey, content, contentType);
         try {
+            markPreviousCurrentDocumentsReplaced(caseFile.getId(), requirementCode);
             CaseDocument document = new CaseDocument();
             document.setCaseFile(caseFile);
             document.setRequirementCode(requirementCode);
@@ -131,6 +132,19 @@ public class DocumentService {
         accessLog.setAction(DocumentAccessAction.DOWNLOAD);
         documentAccessLogRepository.save(accessLog);
         return new DocumentContent(document.getOriginalFilename(), document.getContentType(), bytes);
+    }
+
+    private void markPreviousCurrentDocumentsReplaced(UUID caseId, String requirementCode) {
+        for (CaseDocument previous : caseDocumentRepository.findByCaseFile_IdOrderByCreatedAtAsc(caseId)) {
+            if (!requirementCode.equals(previous.getRequirementCode())) {
+                continue;
+            }
+            if (previous.getStatus() == DocumentStatus.REPLACED
+                    || previous.getStatus() == DocumentStatus.REJECTED) {
+                continue;
+            }
+            previous.setStatus(DocumentStatus.REPLACED);
+        }
     }
 
     private static void assertCaseAcceptsDocuments(CaseFile caseFile) {

@@ -147,6 +147,41 @@ class DocumentServiceTest {
     }
 
     @Test
+    void uploadMarksPreviousSameRequirementReplaced() {
+        when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
+        CaseDocument previous = new CaseDocument();
+        previous.setId(UUID.randomUUID());
+        previous.setCaseFile(caseFile);
+        previous.setRequirementCode("PASSPORT");
+        previous.setStatus(DocumentStatus.UPLOADED);
+        CaseDocument otherCode = new CaseDocument();
+        otherCode.setId(UUID.randomUUID());
+        otherCode.setRequirementCode("PHOTO");
+        otherCode.setStatus(DocumentStatus.ACCEPTED);
+        CaseDocument rejected = new CaseDocument();
+        rejected.setId(UUID.randomUUID());
+        rejected.setRequirementCode("PASSPORT");
+        rejected.setStatus(DocumentStatus.REJECTED);
+        when(caseDocumentRepository.findByCaseFile_IdOrderByCreatedAtAsc(caseId))
+                .thenReturn(List.of(previous, otherCode, rejected));
+        when(caseDocumentRepository.existsDuplicateHash(eq(orgId), any(), eq(caseFile.getApplicant().getId())))
+                .thenReturn(false);
+        when(caseDocumentRepository.saveAndFlush(any(CaseDocument.class))).thenAnswer(inv -> {
+            CaseDocument document = inv.getArgument(0);
+            document.setId(UUID.randomUUID());
+            return document;
+        });
+        when(documentResponseFactory.toResponse(any(CaseDocument.class)))
+                .thenReturn(org.mockito.Mockito.mock(DocumentResponse.class));
+
+        service.upload(caseId, "PASSPORT", pdfFile());
+
+        assertThat(previous.getStatus()).isEqualTo(DocumentStatus.REPLACED);
+        assertThat(otherCode.getStatus()).isEqualTo(DocumentStatus.ACCEPTED);
+        assertThat(rejected.getStatus()).isEqualTo(DocumentStatus.REJECTED);
+    }
+
+    @Test
     void uploadPersistsDocumentAdvancesCaseAndEmitsOutbox() {
         when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
         MockMultipartFile file = pdfFile();

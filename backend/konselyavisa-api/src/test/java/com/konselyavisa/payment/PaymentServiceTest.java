@@ -334,6 +334,26 @@ class PaymentServiceTest {
     }
 
     @Test
+    void handleWebhookDoesNotPayCancelledCase() {
+        Payment payment = pendingPayment();
+        payment.getOrder().getCaseFile().setStatus(CaseStatus.CANCELLED);
+        when(providerRegistry.require("mock")).thenReturn(paymentProvider);
+        when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
+        when(paymentProvider.handleWebhook(any(WebhookPayload.class)))
+                .thenReturn(new ParsedWebhook("ref-1", "evt-cancelled", true));
+        when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(PaymentProviderCodes.MOCK, "evt-cancelled"))
+                .thenReturn(false);
+        when(paymentRepository.findByProviderCodeAndProviderReference(PaymentProviderCodes.MOCK, "ref-1"))
+                .thenReturn(Optional.of(payment));
+
+        service.handleWebhook("mock", Map.of("event", "payment.completed"));
+
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(payment.getOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
+    }
+
+    @Test
     void handleWebhookDoesNotMoveCaseAlreadyInProgress() {
         Payment payment = pendingPayment();
         payment.getOrder().getCaseFile().setStatus(CaseStatus.IN_PROGRESS);

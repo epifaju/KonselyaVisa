@@ -8,4 +8,5 @@ public record CreateProcedureVersionRequest(
         UUID copyFromVersionId,
         Map<String, Object> eligibilityRules,
         List<Map<String, Object>> documentRequirements,
-        Integer estimatedInstructionDays) {}
+        Integer estimatedInstructionDays,
+        Boolean appointmentRequired) {}

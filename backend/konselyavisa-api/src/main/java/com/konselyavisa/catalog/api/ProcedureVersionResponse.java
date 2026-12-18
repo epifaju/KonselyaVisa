@@ -14,4 +14,5 @@ public record ProcedureVersionResponse(
         List<Map<String, Object>> documentRequirements,
         Map<String, Object> pricing,
         Integer estimatedInstructionDays,
+        boolean appointmentRequired,
         Instant publishedAt) {}

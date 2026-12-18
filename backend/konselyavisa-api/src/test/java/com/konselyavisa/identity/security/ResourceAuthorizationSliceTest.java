@@ -22,6 +22,8 @@ import com.konselyavisa.document.DocumentService;
 import com.konselyavisa.document.api.CaseDocumentController;
 import com.konselyavisa.document.api.DocumentExtractionController;
 import com.konselyavisa.document.api.DocumentReviewController;
+import com.konselyavisa.dossier.CaseCompletionService;
+import com.konselyavisa.dossier.api.CaseClosureController;
 import com.konselyavisa.payment.PaymentService;
 import com.konselyavisa.payment.api.CaseOrderController;
 import com.konselyavisa.payment.api.PaymentController;
@@ -48,7 +50,8 @@ import org.springframework.test.web.servlet.MockMvc;
             PaymentController.class,
             AppointmentSlotController.class,
             AppointmentController.class,
-            AppointmentHoldController.class
+            AppointmentHoldController.class,
+            CaseClosureController.class
         })
 @AutoConfigureMockMvc
 @Import({
@@ -80,6 +83,9 @@ class ResourceAuthorizationSliceTest {
 
     @MockitoBean
     private AppointmentService appointmentService;
+
+    @MockitoBean
+    private CaseCompletionService caseCompletionService;
 
     @Test
     void anonymousAccessIsUnauthorizedAndWebhooksStayPublic() throws Exception {
@@ -121,8 +127,14 @@ class ResourceAuthorizationSliceTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/payments/{paymentId}/confirm-manual", RESOURCE_ID).with(citizen))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/cases/{caseId}/complete", CASE_ID).with(citizen))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/cases/{caseId}/cancel", CASE_ID).with(citizen))
+                .andExpect(status().isForbidden());
 
         verify(documentReviewService, never()).accept(any(), any());
+        verify(caseCompletionService, never()).complete(any());
+        verify(caseCompletionService, never()).cancel(any());
         verify(documentExtractionService, never()).saveManual(any(), any(), any());
         verify(appointmentService, never()).cancelSlot(any());
         verify(paymentService, never()).confirmManual(any());
@@ -148,5 +160,10 @@ class ResourceAuthorizationSliceTest {
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AGENT"))))
                 .andExpect(status().isOk());
         verify(documentReviewService).accept(CASE_ID, RESOURCE_ID);
+
+        mockMvc.perform(post("/api/v1/cases/{caseId}/complete", CASE_ID)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AGENT"))))
+                .andExpect(status().isOk());
+        verify(caseCompletionService).complete(CASE_ID);
     }
 }
