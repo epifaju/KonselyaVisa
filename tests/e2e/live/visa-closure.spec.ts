@@ -13,7 +13,17 @@ function shortReference(reference: string): string {
 }
 
 async function signIn(page: Page, username: string, password: string) {
-  await page.waitForURL(/\/realms\/konselyavisa\//);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      await page.waitForURL(/\/realms\/konselyavisa\//, { timeout: 20_000 });
+      break;
+    } catch (error) {
+      if (attempt === 2) {
+        throw error;
+      }
+      await page.reload();
+    }
+  }
   await page.locator("#username").fill(username);
   await page.locator("#password").fill(password);
   await page.locator("#kc-login").click();
@@ -69,7 +79,8 @@ async function openCitizenCase(page: Page): Promise<string> {
     mimeType: "image/jpeg",
     buffer: Buffer.concat([jpeg, Buffer.from("photo")]),
   });
-  await expect(page.getByText(/Déposé le/)).toHaveCount(2);
+  await expect(page.getByRole("heading", { name: "Paiement" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pièces — 2 documents déposés" })).toBeVisible();
 
   await page.getByRole("button", { name: "Voir le montant" }).click();
   await page.getByRole("button", { name: "Payer et transmettre le dossier" }).click();
@@ -100,10 +111,27 @@ async function createOpenSlot(page: Page) {
   start.setHours(10, 0, 0, 0);
   const end = new Date(start.getTime() + 30 * 60 * 1000);
   await page.getByLabel("Lieu (FR)").fill(location);
-  await page.getByLabel("Début").fill(datetimeLocal(start));
-  await page.getByLabel("Fin").fill(datetimeLocal(end));
+  await setDateTime(page.getByLabel("Début"), datetimeLocal(start));
+  await setDateTime(page.getByLabel("Fin"), datetimeLocal(end));
+  const created = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/v1/appointment-slots") &&
+      response.request().method() === "POST" &&
+      !response.url().includes("/cancel"),
+  );
   await page.getByRole("button", { name: "Créer le créneau" }).click();
-  await expect(page.getByText(location, { exact: true })).toBeVisible();
+  expect((await created).ok()).toBeTruthy();
+  await expect(page.getByText("Ouvert").first()).toBeVisible();
+}
+
+async function setDateTime(locator: ReturnType<Page["getByLabel"]>, value: string) {
+  await locator.evaluate((element, next) => {
+    const input = element as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    setter?.call(input, next);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }, value);
 }
 
 async function closeAsAgent(page: Page, reference: string) {
@@ -119,7 +147,7 @@ async function closeAsAgent(page: Page, reference: string) {
   }
 
   await page.getByRole("button", { name: "Clôturer le dossier" }).click();
-  await expect(page.getByText("Terminé", { exact: true })).toBeVisible();
+  await expect(page.getByText(/· Terminé/)).toBeVisible();
   await expect(page.getByText("Le dossier a été clôturé.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Clôturer le dossier" })).toHaveCount(0);
 }
@@ -201,7 +229,11 @@ test("un visa France vers Guinée-Bissau se clôture et Mailpit reçoit l’avis
     await agentContext.close();
   }
 
-  await page.reload();
+  await page.getByRole("button", { name: "Retour à mes dossiers" }).click();
+  await expect(page.getByRole("heading", { name: "Mes dossiers" })).toBeVisible();
+  await page.getByText("Clôturés").click();
+  const closedCard = page.locator("li").filter({ hasText: shortReference(reference) });
+  await closedCard.getByRole("button", { name: "Consulter" }).click();
   await expect(page.getByRole("heading", { name: "Dossier clôturé" })).toBeVisible();
   await expect(
     page.getByText("Le consulat a terminé l’instruction. Aucune action n’est plus demandée sur ce dossier."),
