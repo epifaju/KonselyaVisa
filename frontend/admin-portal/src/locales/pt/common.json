@@ -19,7 +19,9 @@
     "cases": "Processos",
     "slots": "Horários",
     "catalog": "Catálogo",
-    "settings": "Organização"
+    "settings": "Organização",
+    "dpa": "DPA",
+    "audit": "Auditoria"
   },
   "common": {
     "loading": "A carregar…",

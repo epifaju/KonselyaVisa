@@ -361,6 +361,28 @@ public class ProcedureService {
                 }
             });
             LocalizedText.requireDefaultLocale(i18n, "error.catalog.i18n_required");
+            validateRetentionDays(requirement.get("retentionDays"));
+        }
+    }
+
+    private static void validateRetentionDays(Object value) {
+        if (value == null) {
+            return;
+        }
+        int days;
+        if (value instanceof Number number) {
+            days = number.intValue();
+        } else if (value instanceof String text && !text.isBlank()) {
+            try {
+                days = Integer.parseInt(text.trim());
+            } catch (NumberFormatException ex) {
+                throw BusinessException.badRequest("error.catalog.retention_days_invalid");
+            }
+        } else {
+            throw BusinessException.badRequest("error.catalog.retention_days_invalid");
+        }
+        if (days < 1 || days > 3650) {
+            throw BusinessException.badRequest("error.catalog.retention_days_invalid");
         }
     }
 }

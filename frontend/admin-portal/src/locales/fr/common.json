@@ -19,7 +19,9 @@
     "cases": "Dossiers",
     "slots": "Créneaux",
     "catalog": "Catalogue",
-    "settings": "Organisation"
+    "settings": "Organisation",
+    "dpa": "DPA",
+    "audit": "Audit"
   },
   "common": {
     "loading": "Chargement…",

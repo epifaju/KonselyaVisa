@@ -189,6 +189,7 @@ export type CatalogRequirement = {
   code: string;
   required?: boolean;
   labelI18n?: Record<string, string>;
+  retentionDays?: number;
 };
 
 export type CatalogVersion = {

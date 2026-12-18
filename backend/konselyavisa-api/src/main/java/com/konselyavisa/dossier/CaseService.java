@@ -2,6 +2,8 @@ package com.konselyavisa.dossier;
 
 import com.konselyavisa.applicant.Applicant;
 import com.konselyavisa.applicant.ApplicantRepository;
+import com.konselyavisa.audit.AuditAction;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.catalog.domain.ProcedureDefinition;
 import com.konselyavisa.catalog.domain.ProcedureVersion;
 import com.konselyavisa.catalog.domain.ProcedureVersionStatus;
@@ -47,6 +49,7 @@ public class CaseService {
     private final PrivacyConsentService privacyConsentService;
     private final ProcedureAccessGuard procedureAccessGuard;
     private final GuestEligibilityService guestEligibilityService;
+    private final AuditLogService auditLogService;
 
     public CaseService(
             CaseFileRepository caseFileRepository,
@@ -58,7 +61,8 @@ public class CaseService {
             CaseResponseAssembler caseResponseAssembler,
             PrivacyConsentService privacyConsentService,
             ProcedureAccessGuard procedureAccessGuard,
-            GuestEligibilityService guestEligibilityService) {
+            GuestEligibilityService guestEligibilityService,
+            AuditLogService auditLogService) {
         this.caseFileRepository = caseFileRepository;
         this.applicantRepository = applicantRepository;
         this.procedureDefinitionRepository = procedureDefinitionRepository;
@@ -69,6 +73,7 @@ public class CaseService {
         this.privacyConsentService = privacyConsentService;
         this.procedureAccessGuard = procedureAccessGuard;
         this.guestEligibilityService = guestEligibilityService;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -118,9 +123,15 @@ public class CaseService {
         return caseResponseAssembler.toResponse(caseFile);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public CaseResponse getById(UUID id) {
-        return caseResponseAssembler.toResponse(requireAccessible(id));
+        CaseFile caseFile = requireAccessible(id);
+        auditLogService.record(
+                AuditAction.CASE_VIEWED,
+                "CASE",
+                caseFile.getId(),
+                Map.of("caseId", caseFile.getId().toString(), "reference", caseFile.getReference()));
+        return caseResponseAssembler.toResponse(caseFile);
     }
 
     @Transactional(readOnly = true)

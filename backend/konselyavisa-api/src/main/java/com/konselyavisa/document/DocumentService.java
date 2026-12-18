@@ -1,5 +1,7 @@
 package com.konselyavisa.document;
 
+import com.konselyavisa.audit.AuditAction;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.document.api.DocumentResponse;
 import com.konselyavisa.document.domain.CaseDocument;
@@ -14,7 +16,10 @@ import com.konselyavisa.dossier.CaseService;
 import com.konselyavisa.dossier.CaseStatus;
 import com.konselyavisa.identity.CurrentUser;
 import com.konselyavisa.outbox.OutboxAppender;
+import com.konselyavisa.privacy.DocumentRetentionPolicy;
+import com.konselyavisa.privacy.OrganizationDpaService;
 import java.io.IOException;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +39,9 @@ public class DocumentService {
     private final DocumentResponseFactory documentResponseFactory;
     private final DocumentHashAlertService documentHashAlertService;
     private final DocumentUploadRefusalService documentUploadRefusalService;
+    private final DocumentRetentionPolicy documentRetentionPolicy;
+    private final OrganizationDpaService organizationDpaService;
+    private final AuditLogService auditLogService;
 
     public DocumentService(
             CaseService caseService,
@@ -43,7 +51,10 @@ public class DocumentService {
             OutboxAppender outboxAppender,
             DocumentResponseFactory documentResponseFactory,
             DocumentHashAlertService documentHashAlertService,
-            DocumentUploadRefusalService documentUploadRefusalService) {
+            DocumentUploadRefusalService documentUploadRefusalService,
+            DocumentRetentionPolicy documentRetentionPolicy,
+            OrganizationDpaService organizationDpaService,
+            AuditLogService auditLogService) {
         this.caseService = caseService;
         this.caseDocumentRepository = caseDocumentRepository;
         this.documentAccessLogRepository = documentAccessLogRepository;
@@ -52,6 +63,9 @@ public class DocumentService {
         this.documentResponseFactory = documentResponseFactory;
         this.documentHashAlertService = documentHashAlertService;
         this.documentUploadRefusalService = documentUploadRefusalService;
+        this.documentRetentionPolicy = documentRetentionPolicy;
+        this.organizationDpaService = organizationDpaService;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -98,6 +112,11 @@ public class DocumentService {
             document.setStorageKey(storageKey);
             document.setStatus(DocumentStatus.UPLOADED);
             document.setDuplicateHash(duplicateHash);
+            document.setRetentionUntil(documentRetentionPolicy.retentionUntil(
+                    caseFile.getProcedureVersion(),
+                    requirementCode,
+                    Instant.now(),
+                    organizationDpaService.findActiveEntity(caseFile.getOrganizationId()).orElse(null)));
             caseDocumentRepository.saveAndFlush(document);
             documentHashAlertService.flagCrossApplicantDuplicates(document);
             if (caseFile.getStatus() == CaseStatus.CREATED) {
@@ -125,12 +144,21 @@ public class DocumentService {
         CaseDocument document = caseDocumentRepository
                 .findByIdAndCaseFile_Id(documentId, caseId)
                 .orElseThrow(() -> BusinessException.notFound("error.document.not_found"));
+        if (document.isContentPurged()) {
+            throw BusinessException.notFound("error.document.content_purged");
+        }
         byte[] bytes = objectStorage.get(document.getStorageKey());
         DocumentAccessLog accessLog = new DocumentAccessLog();
         accessLog.setDocument(document);
         accessLog.setAccessedBy(CurrentUser.subject());
         accessLog.setAction(DocumentAccessAction.DOWNLOAD);
         documentAccessLogRepository.save(accessLog);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("caseId", caseId.toString());
+        details.put("documentId", document.getId().toString());
+        details.put("requirementCode", document.getRequirementCode());
+        details.put("messageKey", "document.downloaded");
+        auditLogService.record(AuditAction.DOCUMENT_DOWNLOADED, "DOCUMENT", document.getId(), details);
         return new DocumentContent(document.getOriginalFilename(), document.getContentType(), bytes);
     }
 

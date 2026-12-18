@@ -16,6 +16,7 @@ import com.konselyavisa.outbox.persistence.OutboxEventRepository;
 import com.konselyavisa.payment.api.OrderResponse;
 import com.konselyavisa.payment.domain.OrderStatus;
 import com.konselyavisa.tenancy.TenantContext;
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +94,16 @@ class MockPaymentWebhookIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(URI.create("/api/v1/payments/webhooks/M%4FCK"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/payments/webhooks/MOCK")
+                        .with(jwt().jwt(token -> token.subject("roleless-mock")
+                                .claim("organization_id", DemoOrganization.ID.toString())))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
 
         TenantContext.setOrganizationId(DemoOrganization.ID);
         authenticateCitizen("citizen-mock-it");

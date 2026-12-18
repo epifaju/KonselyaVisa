@@ -1,0 +1,24 @@
+{
+  "dpa": {
+    "title": "Data processing agreement (DPA)",
+    "hint": "The text shown is the one returned by the API. Acceptance records the current version and marks the previous agreement SUPERSEDED.",
+    "version": "Version",
+    "status": "Status",
+    "retentionDays": "DPA duration (days, legal floor)",
+    "processor": "Processor",
+    "controller": "Controller",
+    "summary": "Summary",
+    "documentUri": "Document reference",
+    "controllerFr": "Controller name (FR)",
+    "accept": "Accept the agreement",
+    "accepted": "Agreement recorded.",
+    "acceptError": "Acceptance failed. Check the version and your permissions.",
+    "controllerRequired": "The French controller name is required.",
+    "loadError": "Unable to load the DPA.",
+    "readOnly": "Read only. A business administrator can accept a new version.",
+    "statuses": {
+      "ACTIVE": "Active",
+      "SUPERSEDED": "Superseded"
+    }
+  }
+}

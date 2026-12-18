@@ -1,0 +1,24 @@
+{
+  "dpa": {
+    "title": "Accord de sous-traitance (DPA)",
+    "hint": "Le texte affiché est celui renvoyé par l’API. L’acceptation enregistre la version courante et passe l’accord précédent en SUPERSEDED.",
+    "version": "Version",
+    "status": "Statut",
+    "retentionDays": "Durée DPA (jours, plancher légal)",
+    "processor": "Sous-traitant",
+    "controller": "Responsable de traitement",
+    "summary": "Résumé",
+    "documentUri": "Référence du document",
+    "controllerFr": "Nom du responsable (FR)",
+    "accept": "Accepter l’accord",
+    "accepted": "Accord enregistré.",
+    "acceptError": "Acceptation impossible. Vérifiez la version et vos droits.",
+    "controllerRequired": "Le nom du responsable en français est obligatoire.",
+    "loadError": "Impossible de charger l’accord DPA.",
+    "readOnly": "Lecture seule. Un administrateur métier peut accepter une nouvelle version.",
+    "statuses": {
+      "ACTIVE": "Actif",
+      "SUPERSEDED": "Remplacé"
+    }
+  }
+}

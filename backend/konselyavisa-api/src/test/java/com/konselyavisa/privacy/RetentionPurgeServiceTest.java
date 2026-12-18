@@ -1,6 +1,7 @@
 package com.konselyavisa.privacy;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -13,12 +14,14 @@ import com.konselyavisa.applicant.Applicant;
 import com.konselyavisa.applicant.ApplicantRepository;
 import com.konselyavisa.document.domain.CaseDocument;
 import com.konselyavisa.document.persistence.CaseDocumentRepository;
+import com.konselyavisa.document.storage.ObjectStorage;
 import com.konselyavisa.dossier.CaseFile;
 import com.konselyavisa.dossier.CaseFileRepository;
 import com.konselyavisa.outbox.OutboxAppender;
 import com.konselyavisa.privacy.domain.DataDeletionRequest;
 import com.konselyavisa.privacy.domain.DataDeletionStatus;
 import com.konselyavisa.privacy.persistence.DataDeletionRequestClaimer;
+import com.konselyavisa.privacy.persistence.DocumentRetentionClaimer;
 import com.konselyavisa.tenancy.TenantContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -45,6 +48,12 @@ class RetentionPurgeServiceTest {
 
     @Mock
     private DataDeletionRequestClaimer claimer;
+
+    @Mock
+    private DocumentRetentionClaimer documentRetentionClaimer;
+
+    @Mock
+    private ObjectStorage objectStorage;
 
     @Mock
     private ApplicantRepository applicantRepository;
@@ -78,12 +87,17 @@ class RetentionPurgeServiceTest {
         org.mockito.Mockito.lenient()
                 .when(transactionManager.getTransaction(any()))
                 .thenReturn(new SimpleTransactionStatus());
+        org.mockito.Mockito.lenient()
+                .when(documentRetentionClaimer.lockDue(any(), anyInt()))
+                .thenReturn(List.of());
         service = new RetentionPurgeService(
                 properties,
                 claimer,
+                documentRetentionClaimer,
                 applicantRepository,
                 caseFileRepository,
                 caseDocumentRepository,
+                objectStorage,
                 outboxAppender,
                 transactionManager);
         ReflectionTestUtils.setField(service, "entityManager", entityManager);
@@ -147,6 +161,26 @@ class RetentionPurgeServiceTest {
         verify(nativeQuery).executeUpdate();
         assertThat(TenantContext.isPlatformAdmin()).isFalse();
         assertThat(TenantContext.getOrganizationId()).isNull();
+    }
+
+    @Test
+    void documentPurgeDoesNotMarkPurgedWhenObjectRemains() {
+        UUID orgId = UUID.randomUUID();
+        CaseDocument document = new CaseDocument();
+        document.setId(UUID.randomUUID());
+        document.setOrganizationId(orgId);
+        document.setStorageKey("org/doc");
+        document.setRequirementCode("PHOTO");
+        document.setExtractedFieldsCipher(new byte[] {9});
+        when(claimer.lockDue(any(Instant.class), anyInt())).thenReturn(List.of());
+        when(documentRetentionClaimer.lockDue(any(Instant.class), anyInt())).thenReturn(List.of(document));
+        when(objectStorage.exists("org/doc")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.purgeDue()).isInstanceOf(IllegalStateException.class);
+        assertThat(document.isContentPurged()).isFalse();
+        assertThat(document.getExtractedFieldsCipher()).containsExactly(9);
+        verify(objectStorage).delete("org/doc");
+        verify(caseDocumentRepository, never()).saveAndFlush(document);
     }
 
     @Test

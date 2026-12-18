@@ -1,9 +1,12 @@
 package com.konselyavisa.payment;
 
+import com.konselyavisa.audit.AuditAction;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.dossier.CaseFile;
 import com.konselyavisa.dossier.CaseService;
 import com.konselyavisa.dossier.CaseStatus;
+import com.konselyavisa.identity.CurrentUser;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
 import com.konselyavisa.outbox.OutboxAppender;
 import com.konselyavisa.payment.api.OrderMapper;
@@ -31,6 +34,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -39,6 +44,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     private static final EnumSet<OrderStatus> OPEN_OR_PAID =
             EnumSet.of(OrderStatus.PENDING_PAYMENT, OrderStatus.PENDING_MANUAL, OrderStatus.PAID);
@@ -53,6 +60,7 @@ public class PaymentService {
     private final OutboxAppender outboxAppender;
     private final OrderMapper orderMapper;
     private final TransactionTemplate transactionTemplate;
+    private final AuditLogService auditLogService;
 
     public PaymentService(
             CaseService caseService,
@@ -64,7 +72,8 @@ public class PaymentService {
             PaymentProviderAccessGuard paymentProviderAccessGuard,
             OutboxAppender outboxAppender,
             OrderMapper orderMapper,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            AuditLogService auditLogService) {
         this.caseService = caseService;
         this.organizationRepository = organizationRepository;
         this.caseOrderRepository = caseOrderRepository;
@@ -75,6 +84,7 @@ public class PaymentService {
         this.outboxAppender = outboxAppender;
         this.orderMapper = orderMapper;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -142,6 +152,55 @@ public class PaymentService {
     }
 
     /**
+     * Explicit org-scoped MOCK completion for admins. Platform admin cannot complete another
+     * tenant through the citizen MOCK webhook; this action names the organization and is logged
+     * without payment secrets or identity data.
+     */
+    @Transactional
+    public OrderResponse confirmMock(UUID organizationId, UUID paymentId) {
+        if (organizationId == null) {
+            throw BusinessException.badRequest("error.organization.missing");
+        }
+        if (!TenantContext.isPlatformAdmin()) {
+            UUID current = TenantContext.getOrganizationId();
+            if (current == null || !current.equals(organizationId)) {
+                throw BusinessException.forbidden("error.access.denied");
+            }
+        }
+        paymentProviderAccessGuard.assertMockRuntimeAllowed();
+        UUID previousOrg = TenantContext.getOrganizationId();
+        boolean previousAdmin = TenantContext.isPlatformAdmin();
+        TenantContext.setPlatformAdmin(true);
+        try {
+            Payment payment = paymentRepository
+                    .findDetailedById(paymentId)
+                    .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
+            if (!organizationId.equals(payment.getOrganizationId())) {
+                throw BusinessException.notFound("error.payment.not_found");
+            }
+            if (!PaymentProviderCodes.MOCK.equalsIgnoreCase(payment.getProviderCode())) {
+                throw BusinessException.badRequest("error.payment.not_mock");
+            }
+            TenantContext.setOrganizationId(organizationId);
+            TenantContext.setPlatformAdmin(previousAdmin);
+            paymentProviderAccessGuard.assertMockEnabledForOrganization(organizationId);
+            CaseFile caseFile = caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
+            assertCaseOpenForPayment(caseFile);
+            recordReceipt(payment, PaymentProviderCodes.MOCK, "admin-mock-confirm-" + payment.getId());
+            completeIfNeeded(payment);
+            log.info(
+                    "MOCK payment confirmed by admin organizationId={} paymentId={} actor={}",
+                    organizationId,
+                    payment.getId(),
+                    CurrentUser.subject());
+            return toOrderResponse(payment.getOrder(), payment);
+        } finally {
+            TenantContext.setPlatformAdmin(previousAdmin);
+            TenantContext.setOrganizationId(previousOrg);
+        }
+    }
+
+    /**
      * Provider webhooks stay unauthenticated except MOCK, which requires a JWT. Platform admin
      * GUC is set <strong>before</strong> the transaction starts so RLS can resolve the payment by
      * provider reference, then organization_id is bound on the entities for outbox writes.
@@ -156,7 +215,7 @@ public class PaymentService {
         TenantContext.setPlatformAdmin(true);
         try {
             transactionTemplate.executeWithoutResult(
-                    status -> processWebhook(providerCode, payload, previousOrg, previousAdmin));
+                    status -> processWebhook(providerCode, payload, previousOrg));
         } finally {
             TenantContext.setPlatformAdmin(previousAdmin);
             TenantContext.setOrganizationId(previousOrg);
@@ -184,8 +243,7 @@ public class PaymentService {
         return toOrderResponse(payment.getOrder(), payment);
     }
 
-    private void processWebhook(
-            String providerCode, WebhookPayload payload, UUID callerOrganizationId, boolean callerPlatformAdmin) {
+    private void processWebhook(String providerCode, WebhookPayload payload, UUID callerOrganizationId) {
         boolean mockWebhook = PaymentProviderCodes.MOCK.equalsIgnoreCase(providerCode);
         if (mockWebhook) {
             paymentProviderAccessGuard.assertMockRuntimeAllowed();
@@ -200,9 +258,9 @@ public class PaymentService {
                 .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
         TenantContext.setOrganizationId(payment.getOrganizationId());
         if (mockWebhook) {
-            assertMockCallerOwnsPayment(payment, callerOrganizationId, callerPlatformAdmin);
+            assertMockCallerOwnsPayment(payment, callerOrganizationId);
             paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
-            assertMockCallerCanAccessCase(payment, callerPlatformAdmin);
+            assertMockCallerCanAccessCase(payment);
         }
         if (webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(provider.code(), parsed.idempotencyKey())) {
             return;
@@ -221,20 +279,13 @@ public class PaymentService {
         completeIfNeeded(payment);
     }
 
-    private static void assertMockCallerOwnsPayment(
-            Payment payment, UUID callerOrganizationId, boolean callerPlatformAdmin) {
-        if (callerPlatformAdmin) {
-            return;
-        }
+    private static void assertMockCallerOwnsPayment(Payment payment, UUID callerOrganizationId) {
         if (callerOrganizationId == null || !callerOrganizationId.equals(payment.getOrganizationId())) {
             throw BusinessException.notFound("error.payment.not_found");
         }
     }
 
-    private void assertMockCallerCanAccessCase(Payment payment, boolean callerPlatformAdmin) {
-        if (callerPlatformAdmin) {
-            return;
-        }
+    private void assertMockCallerCanAccessCase(Payment payment) {
         caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
     }
 
@@ -253,6 +304,13 @@ public class PaymentService {
             caseFile.setStatus(CaseStatus.IN_PROGRESS);
         }
         outboxAppender.appendPaymentCompleted(caseFile.getId(), completedPayload(payment));
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("caseId", caseFile.getId().toString());
+        details.put("paymentId", payment.getId().toString());
+        details.put("orderId", order.getId().toString());
+        details.put("providerCode", payment.getProviderCode());
+        details.put("messageKey", "payment.confirmed");
+        auditLogService.record(AuditAction.PAYMENT_CONFIRMED, "PAYMENT", payment.getId(), details);
     }
 
     private static void assertCaseOpenForPayment(CaseFile caseFile) {

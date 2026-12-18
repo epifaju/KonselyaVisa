@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.konselyavisa.audit.AuditAction;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.document.api.DocumentResponse;
 import com.konselyavisa.document.api.DocumentReviewRequest;
@@ -50,6 +52,9 @@ class DocumentReviewServiceTest {
 
     @Mock
     private DocumentResponseFactory documentResponseFactory;
+
+    @Mock
+    private AuditLogService auditLogService;
 
     @InjectMocks
     private DocumentReviewService service;
@@ -99,6 +104,7 @@ class DocumentReviewServiceTest {
 
         assertThat(document.getStatus()).isEqualTo(DocumentStatus.ACCEPTED);
         assertThat(caseFile.getStatus()).isEqualTo(CaseStatus.IN_PROGRESS);
+        verify(auditLogService).record(eq(AuditAction.DOCUMENT_REVIEWED), eq("DOCUMENT"), eq(documentId), any());
     }
 
     @Test
@@ -113,6 +119,19 @@ class DocumentReviewServiceTest {
 
         assertThat(document.getStatus()).isEqualTo(DocumentStatus.ACCEPTED);
         assertThat(caseFile.getStatus()).isEqualTo(CaseStatus.IN_PROGRESS);
+        verify(auditLogService).record(eq(AuditAction.DOCUMENT_REVIEWED), eq("DOCUMENT"), eq(documentId), any());
+    }
+
+    @Test
+    void acceptPurgedDocumentFails() {
+        document.setContentPurged(true);
+        stubAccessibleDocument();
+
+        assertThatThrownBy(() -> service.accept(caseId, documentId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.document.content_purged");
+        verify(auditLogService, never()).record(any(), any(), any(), any());
     }
 
     @Test
@@ -154,6 +173,7 @@ class DocumentReviewServiceTest {
         assertThat(payload.getValue())
                 .containsEntry("decision", "CORRECTION_REQUESTED")
                 .containsEntry("requirementCode", "PASSPORT");
+        verify(auditLogService).record(eq(AuditAction.DOCUMENT_REVIEWED), eq("DOCUMENT"), eq(documentId), any());
     }
 
     @Test
@@ -180,6 +200,7 @@ class DocumentReviewServiceTest {
         ArgumentCaptor<Map<String, Object>> payload = ArgumentCaptor.forClass(Map.class);
         verify(outboxAppender).appendCorrectionRequested(eq(caseId), payload.capture());
         assertThat(payload.getValue()).containsEntry("decision", "REJECTED");
+        verify(auditLogService).record(eq(AuditAction.DOCUMENT_REVIEWED), eq("DOCUMENT"), eq(documentId), any());
     }
 
     @Test

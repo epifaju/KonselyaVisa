@@ -1,6 +1,7 @@
 package com.konselyavisa.redis;
 
 import com.konselyavisa.common.exception.BusinessException;
+import com.konselyavisa.payment.PaymentWebhookPaths;
 import com.konselyavisa.tenancy.TenantContext;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -24,7 +25,10 @@ public class RedisRateLimitFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        if (path.startsWith("/actuator") || path.startsWith("/api/v1/payments/webhooks")) {
+        if (path.startsWith("/actuator")) {
+            return true;
+        }
+        if (PaymentWebhookPaths.isProviderWebhook(request) && !PaymentWebhookPaths.isMockWebhook(request)) {
             return true;
         }
         return "OPTIONS".equalsIgnoreCase(request.getMethod());

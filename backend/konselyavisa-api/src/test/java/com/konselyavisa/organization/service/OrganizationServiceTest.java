@@ -187,6 +187,24 @@ class OrganizationServiceTest {
     }
 
     @Test
+    void updateChecksMockAgainstTargetOrganization() {
+        TenantContext.setPlatformAdmin(true);
+        TenantContext.setOrganizationId(UUID.randomUUID());
+        Organization organization = organization();
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization));
+        org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
+                .when(paymentProviderAccessGuard)
+                .assertMockEnabledForOrganization(orgId);
+
+        assertThatThrownBy(() -> service.update(
+                        orgId, new UpdateOrganizationRequest(null, null, null, Map.of("paymentProvider", "MOCK"), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.mock_disabled");
+        verify(paymentProviderAccessGuard).assertMockEnabledForOrganization(orgId);
+    }
+
+    @Test
     void updateRejectsUnknownOrganization() {
         TenantContext.setPlatformAdmin(true);
         when(organizationRepository.findById(orgId)).thenReturn(Optional.empty());

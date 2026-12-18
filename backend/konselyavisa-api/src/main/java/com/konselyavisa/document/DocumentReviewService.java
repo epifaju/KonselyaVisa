@@ -1,5 +1,7 @@
 package com.konselyavisa.document;
 
+import com.konselyavisa.audit.AuditAction;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.document.api.DocumentResponse;
 import com.konselyavisa.document.api.DocumentReviewRequest;
@@ -25,16 +27,19 @@ public class DocumentReviewService {
     private final CaseDocumentRepository caseDocumentRepository;
     private final OutboxAppender outboxAppender;
     private final DocumentResponseFactory documentResponseFactory;
+    private final AuditLogService auditLogService;
 
     public DocumentReviewService(
             CaseService caseService,
             CaseDocumentRepository caseDocumentRepository,
             OutboxAppender outboxAppender,
-            DocumentResponseFactory documentResponseFactory) {
+            DocumentResponseFactory documentResponseFactory,
+            AuditLogService auditLogService) {
         this.caseService = caseService;
         this.caseDocumentRepository = caseDocumentRepository;
         this.outboxAppender = outboxAppender;
         this.documentResponseFactory = documentResponseFactory;
+        this.auditLogService = auditLogService;
     }
 
     @Transactional
@@ -50,6 +55,7 @@ public class DocumentReviewService {
                         caseId, DocumentStatus.CORRECTION_REQUESTED)) {
             caseFile.setStatus(CaseStatus.IN_PROGRESS);
         }
+        recordReview(document, "ACCEPTED", "document.accepted");
         return documentResponseFactory.toResponse(document);
     }
 
@@ -66,6 +72,7 @@ public class DocumentReviewService {
             caseFile.setStatus(CaseStatus.CORRECTION_REQUESTED);
         }
         outboxAppender.appendCorrectionRequested(caseFile.getId(), correctionPayload(document, request.reason()));
+        recordReview(document, "CORRECTION_REQUESTED", document.getReviewMessageKey());
         return documentResponseFactory.toResponse(document);
     }
 
@@ -79,7 +86,18 @@ public class DocumentReviewService {
         document.setStatus(DocumentStatus.REJECTED);
         document.setReviewMessageKey(ReviewMessageKeys.fromReason(request.reason()));
         outboxAppender.appendCorrectionRequested(document.getCaseFile().getId(), rejectPayload(document, request.reason()));
+        recordReview(document, "REJECTED", document.getReviewMessageKey());
         return documentResponseFactory.toResponse(document);
+    }
+
+    private void recordReview(CaseDocument document, String decision, String messageKey) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("caseId", document.getCaseFile().getId().toString());
+        details.put("documentId", document.getId().toString());
+        details.put("requirementCode", document.getRequirementCode());
+        details.put("decision", decision);
+        details.put("messageKey", messageKey);
+        auditLogService.record(AuditAction.DOCUMENT_REVIEWED, "DOCUMENT", document.getId(), details);
     }
 
     private CaseFile requireStaffCase(UUID caseId) {
@@ -94,9 +112,13 @@ public class DocumentReviewService {
     }
 
     private CaseDocument requireDocument(UUID caseId, UUID documentId) {
-        return caseDocumentRepository
+        CaseDocument document = caseDocumentRepository
                 .findByIdAndCaseFile_Id(documentId, caseId)
                 .orElseThrow(() -> BusinessException.notFound("error.document.not_found"));
+        if (document.isContentPurged()) {
+            throw BusinessException.badRequest("error.document.content_purged");
+        }
+        return document;
     }
 
     private static Map<String, Object> correctionPayload(CaseDocument document, String reason) {

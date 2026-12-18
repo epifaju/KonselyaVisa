@@ -75,7 +75,7 @@ public class OrganizationService {
         OrganizationSettings settings = new OrganizationSettings();
         settings.setOrganization(organization);
         if (request.settings() != null) {
-            assertMockSettingAllowed(request.settings());
+            assertMockSettingAllowed(request.settings(), null);
             settings.setSettings(new HashMap<>(request.settings()));
         }
         organization.setSettings(settings);
@@ -102,7 +102,7 @@ public class OrganizationService {
             organization.setStatus(request.status());
         }
         if (request.settings() != null) {
-            assertMockSettingAllowed(request.settings());
+            assertMockSettingAllowed(request.settings(), id);
             organization.getSettings().getSettings().putAll(request.settings());
         }
         return organizationMapper.toResponse(organization);
@@ -124,11 +124,11 @@ public class OrganizationService {
         }
     }
 
-    private void assertMockSettingAllowed(java.util.Map<String, Object> settings) {
+    private void assertMockSettingAllowed(java.util.Map<String, Object> settings, UUID organizationId) {
         Object code = settings.get("paymentProvider");
         if (code instanceof String value
                 && PaymentProviderCodes.MOCK.equals(value.trim().toUpperCase(Locale.ROOT))) {
-            paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
+            paymentProviderAccessGuard.assertMockEnabledForOrganization(organizationId);
         }
     }
 

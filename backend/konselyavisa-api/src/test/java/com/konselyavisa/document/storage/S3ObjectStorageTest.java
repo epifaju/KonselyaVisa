@@ -24,9 +24,12 @@ import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.PutBucketEncryptionRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 
@@ -45,6 +48,11 @@ class S3ObjectStorageTest {
         properties.setBucket("docs");
         properties.setAutoCreateBucket(false);
         storage = new S3ObjectStorage(s3Client, properties);
+        org.mockito.Mockito.lenient()
+                .when(s3Client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenReturn(PutObjectResponse.builder()
+                        .serverSideEncryption(ServerSideEncryption.AES256)
+                        .build());
     }
 
     @Test
@@ -52,6 +60,7 @@ class S3ObjectStorageTest {
         storage.put("k1", new byte[] {1, 2}, "image/png");
 
         verify(s3Client, never()).headBucket(any(HeadBucketRequest.class));
+        verify(s3Client).putBucketEncryption(any(PutBucketEncryptionRequest.class));
         verify(s3Client).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
 
@@ -123,6 +132,33 @@ class S3ObjectStorageTest {
         storage.delete("k");
 
         verify(s3Client).deleteObject(any(DeleteObjectRequest.class));
+    }
+
+    @Test
+    void putFailsClosedWhenObjectIsNotEncrypted() {
+        when(s3Client.putObject(any(PutObjectRequest.class), any(RequestBody.class)))
+                .thenReturn(PutObjectResponse.builder().build());
+        when(s3Client.headObject(any(HeadObjectRequest.class)))
+                .thenReturn(HeadObjectResponse.builder().build());
+
+        assertThatThrownBy(() -> storage.put("k", new byte[] {1}, "text/plain"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.document.storage_unavailable");
+        verify(s3Client).deleteObject(any(software.amazon.awssdk.services.s3.model.DeleteObjectRequest.class));
+    }
+
+    @Test
+    void bucketEncryptionFailureFailsClosed() {
+        doThrow(S3Exception.builder().message("kms").statusCode(501).build())
+                .when(s3Client)
+                .putBucketEncryption(any(PutBucketEncryptionRequest.class));
+
+        assertThatThrownBy(() -> storage.put("k", new byte[] {1}, "text/plain"))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.document.storage_unavailable");
+        verify(s3Client, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
     }
 
     @Test

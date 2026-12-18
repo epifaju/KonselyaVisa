@@ -28,6 +28,7 @@ import com.konselyavisa.payment.PaymentService;
 import com.konselyavisa.payment.api.CaseOrderController;
 import com.konselyavisa.payment.api.PaymentController;
 import com.konselyavisa.tenancy.web.TenantRequestFilter;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -104,6 +105,18 @@ class ResourceAuthorizationSliceTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
+        mockMvc.perform(post(URI.create("/api/v1/payments/webhooks/M%4FCK"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/payments/{paymentId}/confirm-mock", RESOURCE_ID)
+                        .param("organizationId", CASE_ID.toString()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/payments/webhooks/mock")
+                        .with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/payments/webhooks/mock")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -131,6 +144,10 @@ class ResourceAuthorizationSliceTest {
         mockMvc.perform(post("/api/v1/appointment-slots/{slotId}/cancel", RESOURCE_ID).with(citizen))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/payments/{paymentId}/confirm-manual", RESOURCE_ID).with(citizen))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/payments/{paymentId}/confirm-mock", RESOURCE_ID)
+                        .param("organizationId", CASE_ID.toString())
+                        .with(citizen))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/cases/{caseId}/complete", CASE_ID).with(citizen))
                 .andExpect(status().isForbidden());

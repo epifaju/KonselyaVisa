@@ -32,6 +32,7 @@ konselyavisa:
     access-key: test
     secret-key: test
     auto-create-bucket: false
+    sse-startup-check: false
   outbox:
     enabled: false
   privacy:

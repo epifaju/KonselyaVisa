@@ -95,6 +95,17 @@ class FeatureFlagServiceTest {
     }
 
     @Test
+    void isPaymentProviderEnabledForOrganizationUsesTargetOrgNotCaller() {
+        UUID target = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
+        when(featureFlagRepository.findByKeyAndOrganizationId("payment.provider.MOCK", target))
+                .thenReturn(Optional.of(flag(false)));
+
+        assertThat(service.isPaymentProviderEnabledForOrganization("MOCK", target)).isFalse();
+        verify(featureFlagRepository, never()).findByKeyAndOrganizationId("payment.provider.MOCK", orgId);
+    }
+
+    @Test
     void isPaymentProviderEnabledGloballyIgnoresOrganizationOverride() {
         TenantContext.setOrganizationId(orgId);
         when(featureFlagRepository.findByKeyAndOrganizationIdIsNull("payment.provider.MOCK"))

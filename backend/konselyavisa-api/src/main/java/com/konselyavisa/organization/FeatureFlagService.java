@@ -22,7 +22,11 @@ public class FeatureFlagService {
      */
     @Transactional(readOnly = true)
     public boolean isEnabled(String flagKey, boolean defaultIfMissing) {
-        UUID organizationId = TenantContext.getOrganizationId();
+        return isEnabledForOrganization(flagKey, TenantContext.getOrganizationId(), defaultIfMissing);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isEnabledForOrganization(String flagKey, UUID organizationId, boolean defaultIfMissing) {
         if (organizationId != null) {
             var orgFlag = featureFlagRepository.findByKeyAndOrganizationId(flagKey, organizationId);
             if (orgFlag.isPresent()) {
@@ -48,6 +52,11 @@ public class FeatureFlagService {
     @Transactional(readOnly = true)
     public boolean isPaymentProviderEnabled(String providerCode) {
         return isEnabled(FeatureFlagKeys.paymentProvider(providerCode), true);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isPaymentProviderEnabledForOrganization(String providerCode, UUID organizationId) {
+        return isEnabledForOrganization(FeatureFlagKeys.paymentProvider(providerCode), organizationId, true);
     }
 
     /**

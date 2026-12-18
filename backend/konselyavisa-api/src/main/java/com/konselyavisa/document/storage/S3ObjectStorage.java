@@ -11,10 +11,12 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutBucketEncryptionRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 import software.amazon.awssdk.services.s3.model.ServerSideEncryptionByDefault;
@@ -32,14 +34,13 @@ public class S3ObjectStorage implements ObjectStorage {
     public S3ObjectStorage(S3Client s3Client, StorageProperties properties) {
         this.s3Client = s3Client;
         this.properties = properties;
-        this.bucketReady = !properties.isAutoCreateBucket();
     }
 
     @Override
     public void put(String key, byte[] content, String contentType) {
         ensureBucket();
         try {
-            s3Client.putObject(
+            PutObjectResponse response = s3Client.putObject(
                     PutObjectRequest.builder()
                             .bucket(properties.getBucket())
                             .key(key)
@@ -48,6 +49,12 @@ public class S3ObjectStorage implements ObjectStorage {
                             .serverSideEncryption(ServerSideEncryption.AES256)
                             .build(),
                     RequestBody.fromBytes(content));
+            try {
+                assertEncrypted(key, response);
+            } catch (BusinessException encryptionFailure) {
+                delete(key);
+                throw encryptionFailure;
+            }
         } catch (S3Exception ex) {
             log.warn(
                     "Object storage put failed status={} code={}",
@@ -114,19 +121,17 @@ public class S3ObjectStorage implements ObjectStorage {
             if (bucketReady) {
                 return;
             }
-            if (!properties.isAutoCreateBucket()) {
-                bucketReady = true;
-                return;
-            }
-            try {
-                s3Client.headBucket(HeadBucketRequest.builder().bucket(properties.getBucket()).build());
-            } catch (NoSuchBucketException ex) {
-                s3Client.createBucket(CreateBucketRequest.builder().bucket(properties.getBucket()).build());
-            } catch (S3Exception ex) {
-                if (!Set.of(404, 301).contains(ex.statusCode())) {
-                    throw ex;
+            if (properties.isAutoCreateBucket()) {
+                try {
+                    s3Client.headBucket(HeadBucketRequest.builder().bucket(properties.getBucket()).build());
+                } catch (NoSuchBucketException ex) {
+                    s3Client.createBucket(CreateBucketRequest.builder().bucket(properties.getBucket()).build());
+                } catch (S3Exception ex) {
+                    if (!Set.of(404, 301).contains(ex.statusCode())) {
+                        throw ex;
+                    }
+                    s3Client.createBucket(CreateBucketRequest.builder().bucket(properties.getBucket()).build());
                 }
-                s3Client.createBucket(CreateBucketRequest.builder().bucket(properties.getBucket()).build());
             }
             applyDefaultBucketEncryption();
             bucketReady = true;
@@ -150,6 +155,25 @@ public class S3ObjectStorage implements ObjectStorage {
                     "Object storage bucket encryption could not be applied status={} code={}",
                     ex.statusCode(),
                     ex.awsErrorDetails() == null ? "unknown" : ex.awsErrorDetails().errorCode());
+            throw BusinessException.badRequest("error.document.storage_unavailable");
         }
+    }
+
+    private void assertEncrypted(String key, PutObjectResponse response) {
+        if (response != null && response.serverSideEncryption() == ServerSideEncryption.AES256) {
+            return;
+        }
+        try {
+            HeadObjectResponse head = s3Client.headObject(HeadObjectRequest.builder()
+                    .bucket(properties.getBucket())
+                    .key(key)
+                    .build());
+            if (head.serverSideEncryption() == ServerSideEncryption.AES256) {
+                return;
+            }
+        } catch (S3Exception ex) {
+            log.warn("Object storage encryption check failed");
+        }
+        throw BusinessException.badRequest("error.document.storage_unavailable");
     }
 }

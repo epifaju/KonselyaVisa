@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.catalog.domain.ProcedureVersion;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.dossier.CaseFile;
@@ -86,6 +87,9 @@ class PaymentServiceTest {
     @Mock
     private PaymentProvider paymentProvider;
 
+    @Mock
+    private AuditLogService auditLogService;
+
     private PaymentService service;
     private UUID orgId;
     private UUID caseId;
@@ -107,7 +111,8 @@ class PaymentServiceTest {
                 paymentProviderAccessGuard,
                 outboxAppender,
                 orderMapper,
-                transactionManager);
+                transactionManager,
+                auditLogService);
     }
 
     @AfterEach
@@ -353,6 +358,60 @@ class PaymentServiceTest {
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.payment.not_found");
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
+    }
+
+    @Test
+    void handleWebhookRejectsPlatformAdminCompletingAnotherTenant() {
+        Payment payment = pendingPayment();
+        TenantContext.setPlatformAdmin(true);
+        TenantContext.setOrganizationId(UUID.randomUUID());
+        when(providerRegistry.require("MOCK")).thenReturn(paymentProvider);
+        when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
+        when(paymentProvider.handleWebhook(any(WebhookPayload.class)))
+                .thenReturn(new ParsedWebhook("ref-1", "evt-admin-cross", true));
+        when(paymentRepository.findByProviderCodeAndProviderReference(PaymentProviderCodes.MOCK, "ref-1"))
+                .thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> service.handleWebhook("MOCK", Map.of("event", "payment.completed")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.not_found");
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
+    }
+
+    @Test
+    void confirmMockRequiresMatchingOrganizationAndCompletes() {
+        Payment payment = pendingPayment();
+        TenantContext.setPlatformAdmin(true);
+        TenantContext.setOrganizationId(UUID.randomUUID());
+        when(paymentRepository.findDetailedById(payment.getId())).thenReturn(Optional.of(payment));
+        when(caseService.requireAccessible(caseId)).thenReturn(payment.getOrder().getCaseFile());
+        when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(
+                        eq(PaymentProviderCodes.MOCK), any()))
+                .thenReturn(false);
+        when(orderMapper.toResponse(payment.getOrder(), payment)).thenReturn(sampleOrderResponse());
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
+
+        OrderResponse confirmed = service.confirmMock(orgId, payment.getId());
+
+        assertThat(confirmed.reference()).isEqualTo("ORD-1");
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.COMPLETED);
+        verify(paymentProviderAccessGuard).assertMockEnabledForOrganization(orgId);
+        verify(outboxAppender).appendPaymentCompleted(eq(caseId), any());
+    }
+
+    @Test
+    void confirmMockRejectsPaymentFromAnotherOrganization() {
+        Payment payment = pendingPayment();
+        TenantContext.setPlatformAdmin(true);
+        when(paymentRepository.findDetailedById(payment.getId())).thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> service.confirmMock(UUID.randomUUID(), payment.getId()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.not_found");
         verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
     }
 

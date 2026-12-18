@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.konselyavisa.applicant.Applicant;
 import com.konselyavisa.applicant.ApplicantRepository;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.catalog.domain.ProcedureDefinition;
 import com.konselyavisa.catalog.domain.ProcedureVersion;
 import com.konselyavisa.catalog.domain.ProcedureVersionStatus;
@@ -82,6 +83,9 @@ class CaseServiceTest {
 
     @Mock
     private GuestEligibilityService guestEligibilityService;
+
+    @Mock
+    private AuditLogService auditLogService;
 
     @InjectMocks
     private CaseService caseService;
@@ -363,12 +367,14 @@ class CaseServiceTest {
     @Test
     void getByIdDelegatesToAssembler() {
         UUID caseId = UUID.randomUUID();
+        TenantContext.setOrganizationId(orgId);
         CaseFile caseFile = caseOwnedBy("citizen-1");
         when(caseFileRepository.findDetailedById(caseId)).thenReturn(Optional.of(caseFile));
         CaseResponse mapped = minimalResponse(caseId, "KV-1");
         when(caseResponseAssembler.toResponse(caseFile)).thenReturn(mapped);
 
         assertThat(caseService.getById(caseId)).isSameAs(mapped);
+        verify(auditLogService).record(any(), eq("CASE"), eq(caseFile.getId()), any());
     }
 
     @Test

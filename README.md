@@ -49,7 +49,13 @@ Outbox events (`CASE_CREATED`, documents, paiement, RDV, correction) are publish
 - Postgres: localhost:5438
 - Redis: localhost:6388 (holds de créneau 2 min, cache catalogue, rate-limit API)
 
-MinIO SSE-S3 needs `MINIO_KMS_SECRET_KEY` (Compose and `.env.example` default to the local/demo static KMS; not a production KES/Vault setup). Document download stays proxied by the API (`GET /api/v1/cases/{caseId}/documents/{documentId}/content`); there is no presigned MinIO URL, so `document_access_logs` and ownership stay in Spring. The PRD asked for presign; the MVP keeps the proxy.
+MinIO SSE-S3 needs `MINIO_KMS_SECRET_KEY` (Compose and `.env.example` default to the local/demo static KMS; not a production KES/Vault setup). Do not rotate or lose that key: existing SSE objects become unreadable. Objects stored before SSE stay unencrypted until the rewrite in [`docs/MINIO_SSE.md`](docs/MINIO_SSE.md). Recreate MinIO if it was started without KMS. Document download stays proxied by the API (`GET /api/v1/cases/{caseId}/documents/{documentId}/content`); there is no presigned MinIO URL, so `document_access_logs` and ownership stay in Spring. The PRD asked for presign; the MVP keeps the proxy.
+
+Compose starts the API with `SPRING_PROFILES_ACTIVE=docker` (MOCK off). For the live demo that still pays with MOCK:
+
+```
+SPRING_PROFILES_ACTIVE=docker,demo docker compose -f infrastructure/docker-compose.yml up --build
+```
 
 Realm `konselyavisa` demo users (see `.env.example`):
 - `citizen.dev` / `CitizenDev!23`

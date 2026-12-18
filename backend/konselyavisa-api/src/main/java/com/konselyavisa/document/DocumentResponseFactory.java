@@ -21,9 +21,30 @@ public class DocumentResponseFactory {
 
     public DocumentResponse toResponse(CaseDocument document) {
         Map<String, String> fields = Map.of();
-        if (!CurrentUser.isSelfScoped() && !CurrentUser.isCompanyWorkspace()) {
+        if (!document.isContentPurged()
+                && !CurrentUser.isSelfScoped()
+                && !CurrentUser.isCompanyWorkspace()) {
             fields = extractedFieldsCrypto.decrypt(document.getExtractedFieldsCipher());
         }
-        return documentMapper.toResponse(document).withExtractedFields(fields);
+        DocumentResponse response = documentMapper.toResponse(document).withExtractedFields(fields);
+        if (!document.isContentPurged()) {
+            return response;
+        }
+        return new DocumentResponse(
+                response.id(),
+                response.caseId(),
+                response.requirementCode(),
+                "purged",
+                response.contentType(),
+                0L,
+                "",
+                response.status(),
+                response.duplicateHash(),
+                response.reviewMessageKey(),
+                Map.of(),
+                response.documentValidations(),
+                response.aiConfidence(),
+                response.extractionSource(),
+                response.createdAt());
     }
 }

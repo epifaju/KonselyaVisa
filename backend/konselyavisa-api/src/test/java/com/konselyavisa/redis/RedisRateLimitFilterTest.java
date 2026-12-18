@@ -63,6 +63,13 @@ class RedisRateLimitFilterTest {
         when(request.getRequestURI()).thenReturn("/api/v1/payments/webhooks/stripe");
         assertThat(filter.shouldNotFilter(request)).isTrue();
 
+        when(request.getRequestURI()).thenReturn("/api/v1/payments/webhooks/MOCK");
+        when(request.getMethod()).thenReturn("POST");
+        assertThat(filter.shouldNotFilter(request)).isFalse();
+
+        when(request.getRequestURI()).thenReturn("/api/v1/payments/webhooks/M%4FCK");
+        assertThat(filter.shouldNotFilter(request)).isFalse();
+
         when(request.getRequestURI()).thenReturn("/api/v1/cases");
         when(request.getMethod()).thenReturn("OPTIONS");
         assertThat(filter.shouldNotFilter(request)).isTrue();

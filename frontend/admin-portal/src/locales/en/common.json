@@ -19,7 +19,9 @@
     "cases": "Cases",
     "slots": "Slots",
     "catalog": "Catalog",
-    "settings": "Organization"
+    "settings": "Organization",
+    "dpa": "DPA",
+    "audit": "Audit"
   },
   "common": {
     "loading": "Loading…",

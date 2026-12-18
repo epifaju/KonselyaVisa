@@ -1,0 +1,18 @@
+{
+  "audit": {
+    "title": "Registo de auditoria",
+    "hint": "Ações de conformidade da sua organização. Os detalhes não incluem dados de identidade.",
+    "empty": "Nenhuma ação registada.",
+    "loadError": "Não foi possível carregar o registo de auditoria.",
+    "when": "Quando",
+    "action": "Ação",
+    "resource": "Recurso",
+    "actor": "Ator",
+    "actions": {
+      "CASE_VIEWED": "Processo consultado",
+      "DOCUMENT_DOWNLOADED": "Documento descarregado",
+      "DOCUMENT_REVIEWED": "Documento revisto",
+      "PAYMENT_CONFIRMED": "Pagamento confirmado"
+    }
+  }
+}

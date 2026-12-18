@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import lombok.Getter;
@@ -69,4 +70,10 @@ public class CaseDocument extends TenantAwareEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "extraction_source", length = 20)
     private ExtractionSource extractionSource;
+
+    @Column(name = "retention_until")
+    private Instant retentionUntil;
+
+    @Column(name = "content_purged", nullable = false)
+    private boolean contentPurged;
 }

@@ -1,0 +1,24 @@
+{
+  "dpa": {
+    "title": "Acordo de subprocessamento (DPA)",
+    "hint": "O texto apresentado é o devolvido pela API. A aceitação regista a versão atual e passa o acordo anterior a SUPERSEDED.",
+    "version": "Versão",
+    "status": "Estado",
+    "retentionDays": "Duração DPA (dias, piso legal)",
+    "processor": "Subcontratante",
+    "controller": "Responsável pelo tratamento",
+    "summary": "Resumo",
+    "documentUri": "Referência do documento",
+    "controllerFr": "Nome do responsável (FR)",
+    "accept": "Aceitar o acordo",
+    "accepted": "Acordo registado.",
+    "acceptError": "Aceitação impossível. Verifique a versão e as permissões.",
+    "controllerRequired": "O nome do responsável em francês é obrigatório.",
+    "loadError": "Não foi possível carregar o DPA.",
+    "readOnly": "Só leitura. Um administrador de negócio pode aceitar uma nova versão.",
+    "statuses": {
+      "ACTIVE": "Ativo",
+      "SUPERSEDED": "Substituído"
+    }
+  }
+}

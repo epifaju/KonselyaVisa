@@ -115,7 +115,7 @@ class OrganizationSettingsWriteServiceTest {
         when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization(new HashMap<>())));
         org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
                 .when(paymentProviderAccessGuard)
-                .assertMockEnabledForCurrentOrganization();
+                .assertMockEnabledForOrganization(orgId);
 
         assertThatThrownBy(() ->
                         service.updateCurrent(new UpdateOrganizationWhiteLabelRequest(null, null, "MOCK")))

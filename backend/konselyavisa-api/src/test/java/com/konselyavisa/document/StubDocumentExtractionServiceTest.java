@@ -110,6 +110,19 @@ class StubDocumentExtractionServiceTest {
     }
 
     @Test
+    void purgedDocumentRejectsExtraction() {
+        document.setContentPurged(true);
+        when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
+        when(caseDocumentRepository.findByIdAndCaseFile_Id(documentId, caseId)).thenReturn(Optional.of(document));
+
+        assertThatThrownBy(() -> service.saveManual(caseId, documentId, request(Map.of("given_name", "Awa"), null)))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.document.content_purged");
+        verify(extractedFieldsCrypto, never()).encrypt(any());
+    }
+
+    @Test
     void invalidFieldDoesNotEncrypt() {
         when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
         when(caseDocumentRepository.findByIdAndCaseFile_Id(documentId, caseId)).thenReturn(Optional.of(document));

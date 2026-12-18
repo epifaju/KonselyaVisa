@@ -173,6 +173,8 @@ jobs:
 
       - name: Start the local stack
         working-directory: infrastructure
+        env:
+          SPRING_PROFILES_ACTIVE: docker,demo
         run: docker compose up -d --build --wait postgres redis keycloak minio mailpit n8n backend
 
       - name: Import the n8n notification workflow

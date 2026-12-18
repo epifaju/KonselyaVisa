@@ -1,0 +1,18 @@
+{
+  "audit": {
+    "title": "Journal d’audit",
+    "hint": "Actions de conformité de votre organisation. Les détails n’incluent aucune donnée d’identité.",
+    "empty": "Aucune action enregistrée.",
+    "loadError": "Impossible de charger le journal d’audit.",
+    "when": "Quand",
+    "action": "Action",
+    "resource": "Ressource",
+    "actor": "Acteur",
+    "actions": {
+      "CASE_VIEWED": "Consultation de dossier",
+      "DOCUMENT_DOWNLOADED": "Téléchargement de pièce",
+      "DOCUMENT_REVIEWED": "Revue de pièce",
+      "PAYMENT_CONFIRMED": "Confirmation de paiement"
+    }
+  }
+}

@@ -4,6 +4,7 @@ import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.organization.FeatureFlagService;
 import com.konselyavisa.payment.provider.PaymentProviderCodes;
 import java.util.Locale;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -57,6 +58,14 @@ public class PaymentProviderAccessGuard {
 
     public void assertMockEnabledForCurrentOrganization() {
         if (!isMockPaymentEnabled()) {
+            throw BusinessException.forbidden("error.payment.mock_disabled");
+        }
+    }
+
+    public void assertMockEnabledForOrganization(UUID organizationId) {
+        if (!paymentProperties.isMockAllowed()
+                || !featureFlagService.isPaymentProviderEnabledForOrganization(
+                        PaymentProviderCodes.MOCK, organizationId)) {
             throw BusinessException.forbidden("error.payment.mock_disabled");
         }
     }

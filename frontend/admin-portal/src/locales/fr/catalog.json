@@ -25,6 +25,7 @@
     "requirements": "Pièces exigées",
     "reqCode": "Code",
     "reqRequired": "Obligatoire",
+    "reqRetentionDays": "Conservation (jours)",
     "addRequirement": "Ajouter une pièce",
     "jsonLogic": "Règles d’éligibilité (JSONLogic)",
     "estimatedDays": "Délai d’instruction estimé (jours)",

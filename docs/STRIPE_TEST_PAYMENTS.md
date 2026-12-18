@@ -6,12 +6,12 @@ Spring Boot remains the payment source of truth. n8n never marks an order `PAID`
 
 The MOCK provider is allowed only when **both** are true:
 
-1. Runtime property `konselyavisa.payment.mock-allowed` is `true` (profiles `local`, `demo`, `test`). Default in `application.yml` is `false`. Profile `docker` alone does **not** enable MOCK. Compose live demo sets `SPRING_PROFILES_ACTIVE=docker,demo`.
+1. Runtime property `konselyavisa.payment.mock-allowed` is `true` (profiles `local`, `demo`, `test`). Default in `application.yml` is `false`. Profile `docker` alone does **not** enable MOCK. Compose defaults to `SPRING_PROFILES_ACTIVE=docker` (production-like, MOCK off). The live-demo stack must set `SPRING_PROFILES_ACTIVE=docker,demo` explicitly.
 2. Feature flag `payment.provider.MOCK` is on (organization flag wins over the global row).
 
 When MOCK is off, `POST /api/v1/payments/webhooks/MOCK` does not complete any order: anonymous callers get **401**, and an authenticated caller gets **403**. Checkout never falls back to MOCK if Stripe, CinetPay, or PayDunya is disabled.
 
-The MOCK webhook is the local/demo exception to the public provider webhooks. Stripe, CinetPay, and PayDunya stay `permitAll` because those providers cannot send a citizen JWT. MOCK now requires a Bearer token, and Spring checks that the payment belongs to the caller’s organization, then applies the same org + runtime gate as checkout (`mockPaymentEnabled`). Knowing a `providerReference` is no longer enough to mark an order `PAID`.
+The MOCK webhook is the local/demo exception to the public provider webhooks. Stripe, CinetPay, and PayDunya stay `permitAll` because those providers cannot send a citizen JWT. MOCK now requires a Bearer token, and Spring checks that the payment belongs to the caller’s organization, then applies the same org + runtime gate as checkout (`mockPaymentEnabled`). Knowing a `providerReference` is no longer enough to mark an order `PAID`. Encoded paths such as `/webhooks/M%4FCK` are canonicalized before the JWT check. MOCK webhook calls are Redis rate-limited like other sensitive payment writes. A platform admin cannot complete another tenant through this webhook; that requires `POST /api/v1/payments/{paymentId}/confirm-mock?organizationId=` with an explicit organization id.
 
 Activate the local profile when running the API outside Compose:
 

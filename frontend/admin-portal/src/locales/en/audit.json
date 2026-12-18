@@ -1,0 +1,18 @@
+{
+  "audit": {
+    "title": "Audit log",
+    "hint": "Compliance actions for your organization. Details never include identity data.",
+    "empty": "No recorded actions.",
+    "loadError": "Unable to load the audit log.",
+    "when": "When",
+    "action": "Action",
+    "resource": "Resource",
+    "actor": "Actor",
+    "actions": {
+      "CASE_VIEWED": "Case viewed",
+      "DOCUMENT_DOWNLOADED": "Document downloaded",
+      "DOCUMENT_REVIEWED": "Document reviewed",
+      "PAYMENT_CONFIRMED": "Payment confirmed"
+    }
+  }
+}

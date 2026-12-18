@@ -95,7 +95,7 @@ public class OrganizationSettingsWriteService {
             throw BusinessException.badRequest("error.organization.payment_provider_invalid");
         }
         if (PaymentProviderCodes.MOCK.equals(code)) {
-            paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
+            paymentProviderAccessGuard.assertMockEnabledForOrganization(TenantContext.getOrganizationId());
         }
         settings.put("paymentProvider", code);
     }

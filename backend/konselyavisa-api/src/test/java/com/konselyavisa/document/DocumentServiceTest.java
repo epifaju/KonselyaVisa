@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.konselyavisa.applicant.Applicant;
+import com.konselyavisa.audit.AuditLogService;
 import com.konselyavisa.catalog.domain.ProcedureVersion;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.document.api.DocumentResponse;
@@ -23,6 +24,8 @@ import com.konselyavisa.dossier.CaseFile;
 import com.konselyavisa.dossier.CaseService;
 import com.konselyavisa.dossier.CaseStatus;
 import com.konselyavisa.outbox.OutboxAppender;
+import com.konselyavisa.privacy.DocumentRetentionPolicy;
+import com.konselyavisa.privacy.OrganizationDpaService;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +71,12 @@ class DocumentServiceTest {
     @Mock
     private DocumentUploadRefusalService documentUploadRefusalService;
 
+    @Mock
+    private OrganizationDpaService organizationDpaService;
+
+    @Mock
+    private AuditLogService auditLogService;
+
     private DocumentService service;
     private UUID caseId;
     private UUID orgId;
@@ -78,6 +87,9 @@ class DocumentServiceTest {
         caseId = UUID.randomUUID();
         orgId = UUID.randomUUID();
         caseFile = openCase();
+        org.mockito.Mockito.lenient()
+                .when(organizationDpaService.findActiveEntity(orgId))
+                .thenReturn(java.util.Optional.empty());
         service = new DocumentService(
                 caseService,
                 caseDocumentRepository,
@@ -86,7 +98,10 @@ class DocumentServiceTest {
                 outboxAppender,
                 documentResponseFactory,
                 documentHashAlertService,
-                documentUploadRefusalService);
+                documentUploadRefusalService,
+                new DocumentRetentionPolicy(),
+                organizationDpaService,
+                auditLogService);
         authenticateAsCitizen();
     }
 

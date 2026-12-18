@@ -20,6 +20,7 @@ type Props = { token: string; procedureId: string; onBack: () => void };
 type RequirementDraft = {
   code: string;
   required: boolean;
+  retentionDays: string;
   fr: string;
   pt: string;
   en: string;
@@ -27,11 +28,12 @@ type RequirementDraft = {
 
 function toRequirementDrafts(items: CatalogRequirement[] | undefined): RequirementDraft[] {
   if (!items?.length) {
-    return [{ code: "", required: true, fr: "", pt: "", en: "" }];
+    return [{ code: "", required: true, retentionDays: "", fr: "", pt: "", en: "" }];
   }
   return items.map((item) => ({
     code: item.code ?? "",
     required: item.required !== false,
+    retentionDays: item.retentionDays != null ? String(item.retentionDays) : "",
     fr: item.labelI18n?.fr ?? "",
     pt: item.labelI18n?.pt ?? "",
     en: item.labelI18n?.en ?? "",
@@ -41,11 +43,15 @@ function toRequirementDrafts(items: CatalogRequirement[] | undefined): Requireme
 function fromRequirementDrafts(items: RequirementDraft[]): CatalogRequirement[] {
   return items
     .filter((item) => item.code.trim())
-    .map((item) => ({
-      code: item.code.trim().toUpperCase(),
-      required: item.required,
-      labelI18n: { fr: item.fr.trim(), pt: item.pt.trim(), en: item.en.trim() },
-    }));
+    .map((item) => {
+      const retentionDays = parsedDays(item.retentionDays);
+      return {
+        code: item.code.trim().toUpperCase(),
+        required: item.required,
+        labelI18n: { fr: item.fr.trim(), pt: item.pt.trim(), en: item.en.trim() },
+        ...(retentionDays != null ? { retentionDays } : {}),
+      };
+    });
 }
 
 function findDraft(versions: CatalogVersion[]) {
@@ -320,6 +326,15 @@ export function CatalogEditor({ token, procedureId, onBack }: Props) {
                     {t("catalog.reqRequired")}
                   </label>
                   <label className="text-caption">
+                    {t("catalog.reqRetentionDays")}
+                    <input
+                      className={fieldClass}
+                      inputMode="numeric"
+                      value={row.retentionDays}
+                      onChange={(e) => updateRequirement(index, { retentionDays: e.target.value })}
+                    />
+                  </label>
+                  <label className="text-caption">
                     FR
                     <input className={fieldClass} value={row.fr} onChange={(e) => updateRequirement(index, { fr: e.target.value })} />
                   </label>
@@ -339,7 +354,12 @@ export function CatalogEditor({ token, procedureId, onBack }: Props) {
               variant="ghost"
               size="sm"
               className="mt-2"
-              onClick={() => setRequirements((current) => [...current, { code: "", required: true, fr: "", pt: "", en: "" }])}
+              onClick={() =>
+                setRequirements((current) => [
+                  ...current,
+                  { code: "", required: true, retentionDays: "", fr: "", pt: "", en: "" },
+                ])
+              }
             >
               {t("catalog.addRequirement")}
             </Button>

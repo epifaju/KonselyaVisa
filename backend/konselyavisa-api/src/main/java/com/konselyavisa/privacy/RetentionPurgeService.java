@@ -4,12 +4,14 @@ import com.konselyavisa.applicant.Applicant;
 import com.konselyavisa.applicant.ApplicantRepository;
 import com.konselyavisa.document.domain.CaseDocument;
 import com.konselyavisa.document.persistence.CaseDocumentRepository;
+import com.konselyavisa.document.storage.ObjectStorage;
 import com.konselyavisa.dossier.CaseFile;
 import com.konselyavisa.dossier.CaseFileRepository;
 import com.konselyavisa.outbox.OutboxAppender;
 import com.konselyavisa.privacy.domain.DataDeletionRequest;
 import com.konselyavisa.privacy.domain.DataDeletionStatus;
 import com.konselyavisa.privacy.persistence.DataDeletionRequestClaimer;
+import com.konselyavisa.privacy.persistence.DocumentRetentionClaimer;
 import com.konselyavisa.tenancy.TenantContext;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -33,9 +35,11 @@ public class RetentionPurgeService {
 
     private final KonselyaPrivacyProperties properties;
     private final DataDeletionRequestClaimer claimer;
+    private final DocumentRetentionClaimer documentRetentionClaimer;
     private final ApplicantRepository applicantRepository;
     private final CaseFileRepository caseFileRepository;
     private final CaseDocumentRepository caseDocumentRepository;
+    private final ObjectStorage objectStorage;
     private final OutboxAppender outboxAppender;
     private final TransactionTemplate transactionTemplate;
 
@@ -45,16 +49,20 @@ public class RetentionPurgeService {
     public RetentionPurgeService(
             KonselyaPrivacyProperties properties,
             DataDeletionRequestClaimer claimer,
+            DocumentRetentionClaimer documentRetentionClaimer,
             ApplicantRepository applicantRepository,
             CaseFileRepository caseFileRepository,
             CaseDocumentRepository caseDocumentRepository,
+            ObjectStorage objectStorage,
             OutboxAppender outboxAppender,
             PlatformTransactionManager transactionManager) {
         this.properties = properties;
         this.claimer = claimer;
+        this.documentRetentionClaimer = documentRetentionClaimer;
         this.applicantRepository = applicantRepository;
         this.caseFileRepository = caseFileRepository;
         this.caseDocumentRepository = caseDocumentRepository;
+        this.objectStorage = objectStorage;
         this.outboxAppender = outboxAppender;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
@@ -75,12 +83,44 @@ public class RetentionPurgeService {
                     anonymize(request);
                     completed++;
                 }
+                purgeDueDocuments();
                 return completed;
             });
             return purged == null ? 0 : purged;
         } finally {
             TenantContext.setPlatformAdmin(previousAdmin);
             TenantContext.setOrganizationId(previousOrg);
+        }
+    }
+
+    private void purgeDueDocuments() {
+        List<CaseDocument> due = documentRetentionClaimer.lockDue(Instant.now(), properties.getPurgeBatchSize());
+        for (CaseDocument document : due) {
+            purgeDocumentContent(document);
+        }
+    }
+
+    private void purgeDocumentContent(CaseDocument document) {
+        UUID organizationId = document.getOrganizationId();
+        TenantContext.setOrganizationId(organizationId);
+        try {
+            if (document.getStorageKey() != null) {
+                if (objectStorage.exists(document.getStorageKey())) {
+                    objectStorage.delete(document.getStorageKey());
+                }
+                if (objectStorage.exists(document.getStorageKey())) {
+                    throw new IllegalStateException("Document object still present after retention purge");
+                }
+            }
+            document.setExtractedFieldsCipher(null);
+            document.setContentPurged(true);
+            caseDocumentRepository.saveAndFlush(document);
+            log.info(
+                    "Document content purged documentId={} requirementCode={}",
+                    document.getId(),
+                    document.getRequirementCode());
+        } finally {
+            TenantContext.setOrganizationId(null);
         }
     }
 

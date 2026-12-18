@@ -25,6 +25,7 @@
     "requirements": "Required documents",
     "reqCode": "Code",
     "reqRequired": "Required",
+    "reqRetentionDays": "Retention (days)",
     "addRequirement": "Add a document",
     "jsonLogic": "Eligibility rules (JSONLogic)",
     "estimatedDays": "Estimated processing time (days)",

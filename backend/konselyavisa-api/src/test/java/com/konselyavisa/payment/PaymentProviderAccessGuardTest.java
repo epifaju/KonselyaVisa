@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.organization.FeatureFlagService;
 import com.konselyavisa.payment.provider.PaymentProviderCodes;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -103,6 +104,19 @@ class PaymentProviderAccessGuardTest {
         when(paymentProperties.isMockAllowed()).thenReturn(false);
 
         assertThatThrownBy(() -> guard.assertMockRuntimeAllowed())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.mock_disabled");
+    }
+
+    @Test
+    void mockTargetOrgGateUsesTheNamedOrganization() {
+        UUID target = UUID.randomUUID();
+        when(paymentProperties.isMockAllowed()).thenReturn(true);
+        when(featureFlagService.isPaymentProviderEnabledForOrganization(PaymentProviderCodes.MOCK, target))
+                .thenReturn(false);
+
+        assertThatThrownBy(() -> guard.assertMockEnabledForOrganization(target))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.payment.mock_disabled");

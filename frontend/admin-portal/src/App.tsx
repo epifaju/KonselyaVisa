@@ -9,16 +9,18 @@ import { AgentHeader } from "@/components/AgentHeader";
 import { Button } from "@/components/ui/button";
 import { useOrganizationBrandTheme } from "@/hooks/useOrganizationBrandTheme";
 import { useOrganizationBrandFavicon } from "@/hooks/useOrganizationBrandFavicon";
+import { AuditLog } from "@/screens/AuditLog";
 import { CatalogEditor } from "@/screens/CatalogEditor";
 import { CatalogList } from "@/screens/CatalogList";
 import { CaseDetail } from "@/screens/CaseDetail";
 import { CaseQueue } from "@/screens/CaseQueue";
+import { OrganizationDpa } from "@/screens/OrganizationDpa";
 import { OrganizationSettings } from "@/screens/OrganizationSettings";
 import { Slots } from "@/screens/Slots";
 
 const STAFF_ROLES = ["AGENT", "SUPERVISOR", "BUSINESS_ADMIN", "PLATFORM_ADMIN"];
 
-type View = "queue" | "slots" | "catalog" | "settings";
+type View = "queue" | "slots" | "catalog" | "settings" | "dpa" | "audit";
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -139,11 +141,25 @@ export default function App() {
                 {t("nav.settings")}
               </Button>
             ) : null}
+            {isSupervisor || isOrgAdmin ? (
+              <Button type="button" variant={view === "dpa" ? "nav" : "outline"} onClick={() => { setView("dpa"); setCaseId(null); setProcedureId(null); }}>
+                {t("nav.dpa")}
+              </Button>
+            ) : null}
+            {isSupervisor ? (
+              <Button type="button" variant={view === "audit" ? "nav" : "outline"} onClick={() => { setView("audit"); setCaseId(null); setProcedureId(null); }}>
+                {t("nav.audit")}
+              </Button>
+            ) : null}
           </nav>
           {view === "slots" ? (
             <Slots token={user.access_token} />
           ) : view === "settings" && isOrgAdmin ? (
             <OrganizationSettings token={user.access_token} />
+          ) : view === "dpa" && (isSupervisor || isOrgAdmin) ? (
+            <OrganizationDpa token={user.access_token} canAccept={isOrgAdmin} />
+          ) : view === "audit" && isSupervisor ? (
+            <AuditLog token={user.access_token} />
           ) : view === "catalog" && isCatalogAdmin ? (
             procedureId ? (
               <CatalogEditor token={user.access_token} procedureId={procedureId} onBack={() => setProcedureId(null)} />
