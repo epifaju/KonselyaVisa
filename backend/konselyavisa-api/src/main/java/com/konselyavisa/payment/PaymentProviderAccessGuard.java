@@ -46,12 +46,11 @@ public class PaymentProviderAccessGuard {
     }
 
     /**
-     * Unauthenticated MOCK webhook: organization is unknown until payment lookup, so only
-     * the runtime gate and the global flag are checked here.
+     * First MOCK webhook gate: runtime only. Organization is unknown until payment lookup;
+     * the org flag is applied afterwards with the same rule as checkout.
      */
-    public void assertMockWebhookAllowedGlobally() {
-        if (!paymentProperties.isMockAllowed()
-                || !featureFlagService.isPaymentProviderEnabledGlobally(PaymentProviderCodes.MOCK)) {
+    public void assertMockRuntimeAllowed() {
+        if (!paymentProperties.isMockAllowed()) {
             throw BusinessException.forbidden("error.payment.mock_disabled");
         }
     }

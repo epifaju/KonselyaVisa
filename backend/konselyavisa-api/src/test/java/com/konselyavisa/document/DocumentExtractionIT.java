@@ -11,6 +11,7 @@ import com.konselyavisa.document.crypto.ExtractedFieldsCrypto;
 import com.konselyavisa.document.domain.CaseDocument;
 import com.konselyavisa.document.domain.ExtractionSource;
 import com.konselyavisa.document.persistence.CaseDocumentRepository;
+import com.konselyavisa.document.storage.MinioTestContainers;
 import com.konselyavisa.dossier.CaseService;
 import com.konselyavisa.dossier.api.ApplicantRequest;
 import com.konselyavisa.dossier.api.CaseResponse;
@@ -38,7 +39,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -55,12 +55,7 @@ class DocumentExtractionIT {
 
     @Container
     @SuppressWarnings("resource")
-    static final GenericContainer<?> MINIO = new GenericContainer<>("minio/minio:latest")
-            .withEnv("MINIO_ROOT_USER", "minio")
-            .withEnv("MINIO_ROOT_PASSWORD", "minioDevPass1")
-            .withCommand("server", "/data")
-            .withExposedPorts(9000)
-            .waitingFor(Wait.forListeningPort());
+    static final GenericContainer<?> MINIO = MinioTestContainers.create();
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {

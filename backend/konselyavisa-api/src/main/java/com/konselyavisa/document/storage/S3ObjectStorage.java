@@ -13,8 +13,13 @@ import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchBucketException;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.PutBucketEncryptionRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
+import software.amazon.awssdk.services.s3.model.ServerSideEncryptionByDefault;
+import software.amazon.awssdk.services.s3.model.ServerSideEncryptionConfiguration;
+import software.amazon.awssdk.services.s3.model.ServerSideEncryptionRule;
 
 public class S3ObjectStorage implements ObjectStorage {
 
@@ -40,6 +45,7 @@ public class S3ObjectStorage implements ObjectStorage {
                             .key(key)
                             .contentType(contentType)
                             .contentLength((long) content.length)
+                            .serverSideEncryption(ServerSideEncryption.AES256)
                             .build(),
                     RequestBody.fromBytes(content));
         } catch (S3Exception ex) {
@@ -122,7 +128,28 @@ public class S3ObjectStorage implements ObjectStorage {
                 }
                 s3Client.createBucket(CreateBucketRequest.builder().bucket(properties.getBucket()).build());
             }
+            applyDefaultBucketEncryption();
             bucketReady = true;
+        }
+    }
+
+    private void applyDefaultBucketEncryption() {
+        try {
+            s3Client.putBucketEncryption(PutBucketEncryptionRequest.builder()
+                    .bucket(properties.getBucket())
+                    .serverSideEncryptionConfiguration(ServerSideEncryptionConfiguration.builder()
+                            .rules(ServerSideEncryptionRule.builder()
+                                    .applyServerSideEncryptionByDefault(ServerSideEncryptionByDefault.builder()
+                                            .sseAlgorithm(ServerSideEncryption.AES256)
+                                            .build())
+                                    .build())
+                            .build())
+                    .build());
+        } catch (S3Exception ex) {
+            log.warn(
+                    "Object storage bucket encryption could not be applied status={} code={}",
+                    ex.statusCode(),
+                    ex.awsErrorDetails() == null ? "unknown" : ex.awsErrorDetails().errorCode());
         }
     }
 }

@@ -8,6 +8,7 @@ import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.document.api.DocumentResponse;
 import com.konselyavisa.document.api.DocumentReviewRequest;
 import com.konselyavisa.document.domain.DocumentStatus;
+import com.konselyavisa.document.storage.MinioTestContainers;
 import com.konselyavisa.dossier.CaseNextAction;
 import com.konselyavisa.dossier.CaseService;
 import com.konselyavisa.dossier.CaseStatus;
@@ -33,7 +34,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -50,12 +50,7 @@ class DocumentReviewIT {
 
     @Container
     @SuppressWarnings("resource")
-    static final GenericContainer<?> MINIO = new GenericContainer<>("minio/minio:latest")
-            .withEnv("MINIO_ROOT_USER", "minio")
-            .withEnv("MINIO_ROOT_PASSWORD", "minioDevPass1")
-            .withCommand("server", "/data")
-            .withExposedPorts(9000)
-            .waitingFor(Wait.forListeningPort());
+    static final GenericContainer<?> MINIO = MinioTestContainers.create();
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {

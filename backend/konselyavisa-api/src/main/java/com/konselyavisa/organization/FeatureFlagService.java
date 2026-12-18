@@ -51,8 +51,8 @@ public class FeatureFlagService {
     }
 
     /**
-     * Global row only ({@code organization_id} is null). Used by unauthenticated MOCK
-     * webhooks before the payment (and therefore the organization) is known.
+     * Global row only ({@code organization_id} is null). Checkout and MOCK webhooks use
+     * {@link #isPaymentProviderEnabled(String)} so the organization flag wins.
      */
     @Transactional(readOnly = true)
     public boolean isPaymentProviderEnabledGlobally(String providerCode) {

@@ -49,6 +49,8 @@ Outbox events (`CASE_CREATED`, documents, paiement, RDV, correction) are publish
 - Postgres: localhost:5438
 - Redis: localhost:6388 (holds de créneau 2 min, cache catalogue, rate-limit API)
 
+MinIO SSE-S3 needs `MINIO_KMS_SECRET_KEY` (Compose and `.env.example` default to the local/demo static KMS; not a production KES/Vault setup). Document download stays proxied by the API (`GET /api/v1/cases/{caseId}/documents/{documentId}/content`); there is no presigned MinIO URL, so `document_access_logs` and ownership stay in Spring. The PRD asked for presign; the MVP keeps the proxy.
+
 Realm `konselyavisa` demo users (see `.env.example`):
 - `citizen.dev` / `CitizenDev!23`
 - `company.dev` / `CompanyDev!23` (espace entreprise, ses dossiers)
@@ -131,7 +133,7 @@ The default demo org still uses `paymentProvider: MOCK` while the `demo` profile
 
 Checkout, verify and webhooks stay inside `StripePaymentProvider` / `LiveStripeGateway`. Completing a payment still only happens in Spring (`PAYMENT_COMPLETED` outbox). After returning from Checkout, the citizen can click **Confirm Stripe payment** (`POST /api/v1/payments/{id}/sync`) if the webhook has not arrived yet.
 
-MOCK is refused outside profiles `local`, `demo`, and `test` (`konselyavisa.payment.mock-allowed`). `POST /api/v1/payments/webhooks/MOCK` then returns 403.
+MOCK is refused outside profiles `local`, `demo`, and `test` (`konselyavisa.payment.mock-allowed`). `POST /api/v1/payments/webhooks/MOCK` then fails closed (401 without a JWT, 403 when MOCK is not allowed).
 
 ## CinetPay
 

@@ -21,14 +21,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrganizationController {
 
     private final OrganizationService organizationService;
+    private final OrganizationPaymentView organizationPaymentView;
 
-    public OrganizationController(OrganizationService organizationService) {
+    public OrganizationController(
+            OrganizationService organizationService, OrganizationPaymentView organizationPaymentView) {
         this.organizationService = organizationService;
+        this.organizationPaymentView = organizationPaymentView;
     }
 
     @GetMapping("/me")
     public ApiResponse<OrganizationResponse> me() {
-        return ApiResponse.ok(organizationService.getCurrent());
+        return ApiResponse.ok(organizationPaymentView.withRuntimeFlags(organizationService.getCurrent()));
     }
 
     @GetMapping("/{id}")

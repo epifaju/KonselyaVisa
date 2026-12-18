@@ -50,6 +50,7 @@
     "stripeConfirm": "Confirm Stripe payment",
     "confirmPayment": "Confirm payment",
     "manualPay": "Payment waiting for agent confirmation.",
+    "mockPaymentUnavailable": "Demo payment is not available. The case stays pending until payment is confirmed.",
     "book": "Book",
     "confirmSlot": "Confirm the appointment on {{when}}",
     "cancelAppointment": "Cancel appointment",

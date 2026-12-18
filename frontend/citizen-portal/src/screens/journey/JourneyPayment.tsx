@@ -54,6 +54,11 @@ export function JourneyPayment({
           {t("journey.payAndSubmit")}
         </Button>
       ) : null}
+      {order.providerCode === "MOCK" &&
+      order.payment?.status === "PENDING" &&
+      order.mockPaymentEnabled !== true ? (
+        <p className="text-body-sm text-warning">{t("journey.mockPaymentUnavailable")}</p>
+      ) : null}
       {pendingExternal ? (
         <div className="flex flex-col gap-2">
           {order.payment?.checkoutUrl?.startsWith("http") ? (

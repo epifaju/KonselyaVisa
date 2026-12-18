@@ -13,6 +13,7 @@ import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.domain.OrganizationSettings;
 import com.konselyavisa.organization.domain.OrganizationStatus;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
+import com.konselyavisa.payment.PaymentProviderAccessGuard;
 import com.konselyavisa.tenancy.TenantContext;
 import java.util.HashMap;
 import java.util.Map;
@@ -34,13 +35,17 @@ class OrganizationSettingsWriteServiceTest {
     @Mock
     private OrganizationMapper organizationMapper;
 
+    @Mock
+    private PaymentProviderAccessGuard paymentProviderAccessGuard;
+
     private OrganizationSettingsWriteService service;
     private UUID orgId;
 
     @BeforeEach
     void setUp() {
         orgId = UUID.randomUUID();
-        service = new OrganizationSettingsWriteService(organizationRepository, organizationMapper);
+        service = new OrganizationSettingsWriteService(
+                organizationRepository, organizationMapper, paymentProviderAccessGuard);
         TenantContext.clear();
     }
 
@@ -102,6 +107,21 @@ class OrganizationSettingsWriteServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.organization.payment_provider_invalid");
+    }
+
+    @Test
+    void updateCurrentRejectsMockWhenRuntimeGateIsOff() {
+        TenantContext.setOrganizationId(orgId);
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization(new HashMap<>())));
+        org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
+                .when(paymentProviderAccessGuard)
+                .assertMockEnabledForCurrentOrganization();
+
+        assertThatThrownBy(() ->
+                        service.updateCurrent(new UpdateOrganizationWhiteLabelRequest(null, null, "MOCK")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.mock_disabled");
     }
 
     @Test

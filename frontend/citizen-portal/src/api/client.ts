@@ -206,10 +206,13 @@ export async function downloadDocument(token: string, caseId: string, documentId
   URL.revokeObjectURL(url);
 }
 
-export async function completeMockPayment(providerReference: string) {
+export async function completeMockPayment(token: string, providerReference: string) {
   const response = await fetch(`${base}/api/v1/payments/webhooks/MOCK`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
       providerReference,
       idempotencyKey: crypto.randomUUID(),

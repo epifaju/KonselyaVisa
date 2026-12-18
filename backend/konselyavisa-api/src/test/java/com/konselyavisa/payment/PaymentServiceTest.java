@@ -95,6 +95,7 @@ class PaymentServiceTest {
         orgId = UUID.randomUUID();
         caseId = UUID.randomUUID();
         TenantContext.clear();
+        TenantContext.setOrganizationId(orgId);
         lenient().when(transactionManager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
         service = new PaymentService(
                 caseService,
@@ -272,7 +273,7 @@ class PaymentServiceTest {
     void handleWebhookRejectsMockBeforeReceiptsWhenGuardForbidsIt() {
         org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
                 .when(paymentProviderAccessGuard)
-                .assertMockWebhookAllowedGlobally();
+                .assertMockRuntimeAllowed();
 
         assertThatThrownBy(() -> service.handleWebhook("MOCK", Map.of("event", "payment.completed")))
                 .isInstanceOf(BusinessException.class)
@@ -297,16 +298,19 @@ class PaymentServiceTest {
 
     @Test
     void handleWebhookIsIdempotentOnKnownReceipt() {
+        Payment payment = pendingPayment();
         when(providerRegistry.require("mock")).thenReturn(paymentProvider);
         when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
         when(paymentProvider.handleWebhook(any(WebhookPayload.class)))
                 .thenReturn(new ParsedWebhook("ref-1", "evt-dup", true));
+        when(paymentRepository.findByProviderCodeAndProviderReference(PaymentProviderCodes.MOCK, "ref-1"))
+                .thenReturn(Optional.of(payment));
         when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(PaymentProviderCodes.MOCK, "evt-dup"))
                 .thenReturn(true);
 
         service.handleWebhook("mock", Map.of());
 
-        verify(paymentRepository, never()).findByProviderCodeAndProviderReference(any(), any());
+        verify(webhookReceiptRepository, never()).saveAndFlush(any());
         verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
     }
 
@@ -317,8 +321,6 @@ class PaymentServiceTest {
         when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
         when(paymentProvider.handleWebhook(any(WebhookPayload.class)))
                 .thenReturn(new ParsedWebhook("ref-1", "evt-org-off", true));
-        when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(PaymentProviderCodes.MOCK, "evt-org-off"))
-                .thenReturn(false);
         when(paymentRepository.findByProviderCodeAndProviderReference(PaymentProviderCodes.MOCK, "ref-1"))
                 .thenReturn(Optional.of(payment));
         org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
@@ -332,6 +334,25 @@ class PaymentServiceTest {
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(payment.getOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         verify(webhookReceiptRepository, never()).saveAndFlush(any());
+        verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
+    }
+
+    @Test
+    void handleWebhookRejectsMockWhenCallerDoesNotOwnPayment() {
+        Payment payment = pendingPayment();
+        TenantContext.setOrganizationId(UUID.randomUUID());
+        when(providerRegistry.require("MOCK")).thenReturn(paymentProvider);
+        when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
+        when(paymentProvider.handleWebhook(any(WebhookPayload.class)))
+                .thenReturn(new ParsedWebhook("ref-1", "evt-other-org", true));
+        when(paymentRepository.findByProviderCodeAndProviderReference(PaymentProviderCodes.MOCK, "ref-1"))
+                .thenReturn(Optional.of(payment));
+
+        assertThatThrownBy(() -> service.handleWebhook("MOCK", Map.of("event", "payment.completed")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.not_found");
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
     }
 

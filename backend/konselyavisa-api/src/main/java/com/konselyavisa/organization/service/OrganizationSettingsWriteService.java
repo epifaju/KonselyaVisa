@@ -7,6 +7,7 @@ import com.konselyavisa.organization.api.OrganizationResponse;
 import com.konselyavisa.organization.api.UpdateOrganizationWhiteLabelRequest;
 import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
+import com.konselyavisa.payment.PaymentProviderAccessGuard;
 import com.konselyavisa.payment.provider.PaymentProviderCodes;
 import com.konselyavisa.tenancy.TenantContext;
 import java.util.Locale;
@@ -28,11 +29,15 @@ public class OrganizationSettingsWriteService {
 
     private final OrganizationRepository organizationRepository;
     private final OrganizationMapper organizationMapper;
+    private final PaymentProviderAccessGuard paymentProviderAccessGuard;
 
     public OrganizationSettingsWriteService(
-            OrganizationRepository organizationRepository, OrganizationMapper organizationMapper) {
+            OrganizationRepository organizationRepository,
+            OrganizationMapper organizationMapper,
+            PaymentProviderAccessGuard paymentProviderAccessGuard) {
         this.organizationRepository = organizationRepository;
         this.organizationMapper = organizationMapper;
+        this.paymentProviderAccessGuard = paymentProviderAccessGuard;
     }
 
     @Transactional
@@ -81,13 +86,16 @@ public class OrganizationSettingsWriteService {
         settings.put("domain", validated);
     }
 
-    private static void applyPaymentProvider(Map<String, Object> settings, String paymentProvider) {
+    private void applyPaymentProvider(Map<String, Object> settings, String paymentProvider) {
         if (paymentProvider == null) {
             return;
         }
         String code = paymentProvider.trim().toUpperCase(Locale.ROOT);
         if (!PAYMENT_PROVIDERS.contains(code)) {
             throw BusinessException.badRequest("error.organization.payment_provider_invalid");
+        }
+        if (PaymentProviderCodes.MOCK.equals(code)) {
+            paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
         }
         settings.put("paymentProvider", code);
     }

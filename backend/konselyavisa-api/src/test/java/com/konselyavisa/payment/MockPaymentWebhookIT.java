@@ -1,6 +1,9 @@
 package com.konselyavisa.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.konselyavisa.catalog.CatalogIds;
 import com.konselyavisa.dossier.CaseService;
@@ -13,18 +16,21 @@ import com.konselyavisa.outbox.persistence.OutboxEventRepository;
 import com.konselyavisa.payment.api.OrderResponse;
 import com.konselyavisa.payment.domain.OrderStatus;
 import com.konselyavisa.tenancy.TenantContext;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -33,7 +39,8 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest
+@AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @ActiveProfiles("test")
 class MockPaymentWebhookIT {
@@ -72,16 +79,23 @@ class MockPaymentWebhookIT {
     private PlatformTransactionManager transactionManager;
 
     @Autowired
-    private TestRestTemplate restTemplate;
+    private MockMvc mockMvc;
 
     @AfterEach
     void tearDown() {
+        SecurityContextHolder.clearContext();
         TenantContext.clear();
     }
 
     @Test
-    void mockWebhookReturnsOkPaidAndIsIdempotentWhenMockAllowed() {
+    void mockWebhookReturnsOkPaidAndIsIdempotentWhenMockAllowed() throws Exception {
+        mockMvc.perform(post("/api/v1/payments/webhooks/MOCK")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+
         TenantContext.setOrganizationId(DemoOrganization.ID);
+        authenticateCitizen("citizen-mock-it");
         CaseResponse created = caseService.create(new CreateCaseRequest(
                 CatalogIds.VISA_TOURISM_FR_GW,
                 new ApplicantRequest(
@@ -89,31 +103,45 @@ class MockPaymentWebhookIT {
         OrderResponse order = paymentService.createCheckout(created.id());
         assertThat(order.mockPaymentEnabled()).isTrue();
 
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        Map<String, Object> webhook = Map.of(
-                "providerReference",
-                order.payment().providerReference(),
-                "idempotencyKey",
-                "evt-mock-on",
-                "event",
-                "payment.completed");
-        HttpEntity<Map<String, Object>> entity = new HttpEntity<>(webhook, headers);
+        String webhook =
+                """
+                {"providerReference":"%s","idempotencyKey":"evt-mock-on","event":"payment.completed"}
+                """
+                        .formatted(order.payment().providerReference());
 
-        ResponseEntity<String> first =
-                restTemplate.postForEntity("/api/v1/payments/webhooks/MOCK", entity, String.class);
-        ResponseEntity<String> second =
-                restTemplate.postForEntity("/api/v1/payments/webhooks/MOCK", entity, String.class);
-
-        assertThat(first.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(second.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var citizen = jwt().jwt(token -> token.subject("citizen-mock-it")
+                        .claim("organization_id", DemoOrganization.ID.toString()))
+                .authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"));
+        mockMvc.perform(post("/api/v1/payments/webhooks/MOCK")
+                        .with(citizen)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhook))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/v1/payments/webhooks/MOCK")
+                        .with(citizen)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(webhook))
+                .andExpect(status().isOk());
 
         TenantContext.setOrganizationId(DemoOrganization.ID);
+        authenticateCitizen("citizen-mock-it");
         OrderResponse paid = paymentService.listByCase(created.id()).getFirst();
         assertThat(paid.status()).isEqualTo(OrderStatus.PAID);
         var events = new TransactionTemplate(transactionManager)
                 .execute(status -> outboxEventRepository.findByAggregateIdAndEventTypeOrderByCreatedAtAsc(
                         created.id(), OutboxEventTypes.PAYMENT_COMPLETED));
         assertThat(events).hasSize(1);
+    }
+
+    private static void authenticateCitizen(String subject) {
+        Jwt jwt = Jwt.withTokenValue("test")
+                .header("alg", "none")
+                .subject(subject)
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(300))
+                .build();
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("ROLE_CITIZEN"))));
     }
 }

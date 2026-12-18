@@ -116,7 +116,7 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
       ) {
         return Promise.resolve();
       }
-      return completeMockPayment(providerReference);
+      return completeMockPayment(token, providerReference);
     },
     onSuccess: refresh,
   });

@@ -142,9 +142,9 @@ public class PaymentService {
     }
 
     /**
-     * Webhook is unauthenticated: platform admin GUC is set <strong>before</strong> the transaction
-     * starts so RLS can resolve the payment by provider reference, then organization_id is bound
-     * on the entities for outbox writes.
+     * Provider webhooks stay unauthenticated except MOCK, which requires a JWT. Platform admin
+     * GUC is set <strong>before</strong> the transaction starts so RLS can resolve the payment by
+     * provider reference, then organization_id is bound on the entities for outbox writes.
      */
     public void handleWebhook(String providerCode, Map<String, Object> payload) {
         handleWebhook(providerCode, new WebhookPayload(payload, null, null));
@@ -155,7 +155,8 @@ public class PaymentService {
         UUID previousOrg = TenantContext.getOrganizationId();
         TenantContext.setPlatformAdmin(true);
         try {
-            transactionTemplate.executeWithoutResult(status -> processWebhook(providerCode, payload));
+            transactionTemplate.executeWithoutResult(
+                    status -> processWebhook(providerCode, payload, previousOrg, previousAdmin));
         } finally {
             TenantContext.setPlatformAdmin(previousAdmin);
             TenantContext.setOrganizationId(previousOrg);
@@ -183,17 +184,15 @@ public class PaymentService {
         return toOrderResponse(payment.getOrder(), payment);
     }
 
-    private void processWebhook(String providerCode, WebhookPayload payload) {
+    private void processWebhook(
+            String providerCode, WebhookPayload payload, UUID callerOrganizationId, boolean callerPlatformAdmin) {
         boolean mockWebhook = PaymentProviderCodes.MOCK.equalsIgnoreCase(providerCode);
         if (mockWebhook) {
-            paymentProviderAccessGuard.assertMockWebhookAllowedGlobally();
+            paymentProviderAccessGuard.assertMockRuntimeAllowed();
         }
         PaymentProvider provider = providerRegistry.require(providerCode);
         ParsedWebhook parsed = provider.handleWebhook(payload);
         if (parsed.ignored()) {
-            return;
-        }
-        if (webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(provider.code(), parsed.idempotencyKey())) {
             return;
         }
         Payment payment = paymentRepository
@@ -201,7 +200,12 @@ public class PaymentService {
                 .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
         TenantContext.setOrganizationId(payment.getOrganizationId());
         if (mockWebhook) {
+            assertMockCallerOwnsPayment(payment, callerOrganizationId, callerPlatformAdmin);
             paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
+            assertMockCallerCanAccessCase(payment, callerPlatformAdmin);
+        }
+        if (webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(provider.code(), parsed.idempotencyKey())) {
+            return;
         }
         recordReceipt(payment, provider.code(), parsed.idempotencyKey());
         if (!parsed.completed()) {
@@ -215,6 +219,23 @@ public class PaymentService {
             return;
         }
         completeIfNeeded(payment);
+    }
+
+    private static void assertMockCallerOwnsPayment(
+            Payment payment, UUID callerOrganizationId, boolean callerPlatformAdmin) {
+        if (callerPlatformAdmin) {
+            return;
+        }
+        if (callerOrganizationId == null || !callerOrganizationId.equals(payment.getOrganizationId())) {
+            throw BusinessException.notFound("error.payment.not_found");
+        }
+    }
+
+    private void assertMockCallerCanAccessCase(Payment payment, boolean callerPlatformAdmin) {
+        if (callerPlatformAdmin) {
+            return;
+        }
+        caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
     }
 
     private void completeIfNeeded(Payment payment) {

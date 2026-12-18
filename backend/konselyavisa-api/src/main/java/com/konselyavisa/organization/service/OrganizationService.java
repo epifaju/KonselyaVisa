@@ -10,8 +10,11 @@ import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.domain.OrganizationSettings;
 import com.konselyavisa.organization.domain.OrganizationStatus;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
+import com.konselyavisa.payment.PaymentProviderAccessGuard;
+import com.konselyavisa.payment.provider.PaymentProviderCodes;
 import com.konselyavisa.tenancy.TenantContext;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -22,10 +25,15 @@ public class OrganizationService {
 
     private final OrganizationRepository organizationRepository;
     private final OrganizationMapper organizationMapper;
+    private final PaymentProviderAccessGuard paymentProviderAccessGuard;
 
-    public OrganizationService(OrganizationRepository organizationRepository, OrganizationMapper organizationMapper) {
+    public OrganizationService(
+            OrganizationRepository organizationRepository,
+            OrganizationMapper organizationMapper,
+            PaymentProviderAccessGuard paymentProviderAccessGuard) {
         this.organizationRepository = organizationRepository;
         this.organizationMapper = organizationMapper;
+        this.paymentProviderAccessGuard = paymentProviderAccessGuard;
     }
 
     @Transactional(readOnly = true)
@@ -67,6 +75,7 @@ public class OrganizationService {
         OrganizationSettings settings = new OrganizationSettings();
         settings.setOrganization(organization);
         if (request.settings() != null) {
+            assertMockSettingAllowed(request.settings());
             settings.setSettings(new HashMap<>(request.settings()));
         }
         organization.setSettings(settings);
@@ -93,6 +102,7 @@ public class OrganizationService {
             organization.setStatus(request.status());
         }
         if (request.settings() != null) {
+            assertMockSettingAllowed(request.settings());
             organization.getSettings().getSettings().putAll(request.settings());
         }
         return organizationMapper.toResponse(organization);
@@ -111,6 +121,14 @@ public class OrganizationService {
         UUID current = TenantContext.getOrganizationId();
         if (current == null || !current.equals(id)) {
             throw BusinessException.forbidden("error.access.denied");
+        }
+    }
+
+    private void assertMockSettingAllowed(java.util.Map<String, Object> settings) {
+        Object code = settings.get("paymentProvider");
+        if (code instanceof String value
+                && PaymentProviderCodes.MOCK.equals(value.trim().toUpperCase(Locale.ROOT))) {
+            paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
         }
     }
 

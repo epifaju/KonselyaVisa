@@ -50,6 +50,7 @@
     "stripeConfirm": "Confirmar pagamento Stripe",
     "confirmPayment": "Confirmar pagamento",
     "manualPay": "Pagamento a aguardar validação do agente.",
+    "mockPaymentUnavailable": "O pagamento de demonstração não está disponível. O processo permanece pendente até o pagamento ser confirmado.",
     "book": "Reservar",
     "confirmSlot": "Confirmar a marcação em {{when}}",
     "cancelAppointment": "Cancelar marcação",

@@ -99,11 +99,21 @@ class PaymentProviderAccessGuardTest {
     }
 
     @Test
-    void mockWebhookRequiresRuntimeAndGlobalFlag() {
-        when(paymentProperties.isMockAllowed()).thenReturn(true);
-        when(featureFlagService.isPaymentProviderEnabledGlobally(PaymentProviderCodes.MOCK)).thenReturn(false);
+    void mockWebhookRuntimeGateFailsClosedWhenMockIsOff() {
+        when(paymentProperties.isMockAllowed()).thenReturn(false);
 
-        assertThatThrownBy(() -> guard.assertMockWebhookAllowedGlobally())
+        assertThatThrownBy(() -> guard.assertMockRuntimeAllowed())
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.mock_disabled");
+    }
+
+    @Test
+    void mockWebhookOrgGateUsesTheSameRuleAsCheckout() {
+        when(paymentProperties.isMockAllowed()).thenReturn(true);
+        when(featureFlagService.isPaymentProviderEnabled(PaymentProviderCodes.MOCK)).thenReturn(false);
+
+        assertThatThrownBy(() -> guard.assertMockEnabledForCurrentOrganization())
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
                 .isEqualTo("error.payment.mock_disabled");

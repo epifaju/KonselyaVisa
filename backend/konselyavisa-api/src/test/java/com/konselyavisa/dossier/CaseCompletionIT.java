@@ -18,6 +18,7 @@ import com.konselyavisa.document.DocumentService;
 import com.konselyavisa.document.api.DocumentResponse;
 import com.konselyavisa.document.api.DocumentReviewRequest;
 import com.konselyavisa.document.domain.DocumentStatus;
+import com.konselyavisa.document.storage.MinioTestContainers;
 import com.konselyavisa.dossier.api.ApplicantRequest;
 import com.konselyavisa.dossier.api.CaseResponse;
 import com.konselyavisa.dossier.api.CreateCaseRequest;
@@ -69,13 +70,9 @@ class CaseCompletionIT {
 
     @Container
     @SuppressWarnings("resource")
-    static final GenericContainer<?> MINIO = new GenericContainer<>("minio/minio:latest")
-            .withEnv("MINIO_ROOT_USER", "minio")
-            .withEnv("MINIO_ROOT_PASSWORD", "minioDevPass1")
-            .withCommand("server", "/data")
+    static final GenericContainer<?> MINIO = MinioTestContainers.create()
             .withCreateContainerCmdModifier(cmd -> cmd.withUser("0"))
             .withTmpFs(Map.of("/data", "rw,size=2g"))
-            .withExposedPorts(9000)
             .waitingFor(Wait.forHttp("/minio/health/live").forPort(9000));
 
     @DynamicPropertySource

@@ -2,6 +2,7 @@ package com.konselyavisa.identity.security;
 
 import com.konselyavisa.redis.RedisRateLimitFilter;
 import com.konselyavisa.tenancy.web.TenantRequestFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,6 +45,8 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                         .permitAll()
+                        .requestMatchers(SecurityConfig::isMockPaymentWebhook)
+                        .authenticated()
                         .requestMatchers("/api/v1/payments/webhooks/**")
                         .permitAll()
                         .requestMatchers("/api/v1/public/**")
@@ -61,6 +64,17 @@ public class SecurityConfig {
             http.addFilterAfter(redisRateLimitFilter, TenantRequestFilter.class);
         }
         return http.build();
+    }
+
+    static boolean isMockPaymentWebhook(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        if (path == null) {
+            return false;
+        }
+        int slash = path.lastIndexOf('/');
+        return slash >= 0
+                && path.regionMatches(true, 0, "/api/v1/payments/webhooks/", 0, "/api/v1/payments/webhooks/".length())
+                && "MOCK".equalsIgnoreCase(path.substring(slash + 1));
     }
 
     @Bean

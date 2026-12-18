@@ -17,6 +17,7 @@ import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.domain.OrganizationSettings;
 import com.konselyavisa.organization.domain.OrganizationStatus;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
+import com.konselyavisa.payment.PaymentProviderAccessGuard;
 import com.konselyavisa.tenancy.TenantContext;
 import java.util.Map;
 import java.util.Optional;
@@ -40,13 +41,16 @@ class OrganizationServiceTest {
     @Mock
     private OrganizationMapper organizationMapper;
 
+    @Mock
+    private PaymentProviderAccessGuard paymentProviderAccessGuard;
+
     private OrganizationService service;
     private UUID orgId;
 
     @BeforeEach
     void setUp() {
         orgId = UUID.randomUUID();
-        service = new OrganizationService(organizationRepository, organizationMapper);
+        service = new OrganizationService(organizationRepository, organizationMapper, paymentProviderAccessGuard);
         TenantContext.clear();
     }
 

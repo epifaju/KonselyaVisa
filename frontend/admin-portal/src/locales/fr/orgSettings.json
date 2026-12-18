@@ -17,6 +17,7 @@
     "domainInvalid": "Domaine invalide — hôte uniquement, sans chemin.",
     "paymentProvider": "Prestataire de paiement",
     "paymentProviderHint": "Le flag feature payment.provider.* doit aussi être activé pour Stripe / CinetPay / PayDunya. MOCK n’est proposé que lorsque l’API l’autorise.",
+    "paymentProviderMockUnavailable": "MOCK n’est pas disponible sur cet environnement. Choisissez un autre prestataire avant d’enregistrer.",
     "providers": {
       "MOCK": "Mock (démo)",
       "MANUAL": "Manuel (guichet)",

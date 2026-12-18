@@ -25,7 +25,7 @@ export function OrganizationSettings({ token }: Props) {
   const queryClient = useQueryClient();
   const [brandColor, setBrandColor] = useState("");
   const [domain, setDomain] = useState("");
-  const [paymentProvider, setPaymentProvider] = useState("MOCK");
+  const [paymentProvider, setPaymentProvider] = useState("MANUAL");
   const [formError, setFormError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -35,14 +35,14 @@ export function OrganizationSettings({ token }: Props) {
       (await apiGet<ApiResponse<OrganizationDetails>>(token, "/api/v1/organizations/me")).data!,
   });
   const brandingQuery = usePublicOrg();
+  const mockPaymentEnabled = orgQuery.data?.settings?.mockPaymentEnabled === true;
 
   useEffect(() => {
     const settings = orgQuery.data?.settings ?? {};
     setBrandColor(typeof settings.brandColor === "string" ? settings.brandColor : "");
     setDomain(typeof settings.domain === "string" ? settings.domain : "");
-    setPaymentProvider(
-      typeof settings.paymentProvider === "string" ? settings.paymentProvider : "MOCK",
-    );
+    const storedProvider = typeof settings.paymentProvider === "string" ? settings.paymentProvider : "MANUAL";
+    setPaymentProvider(storedProvider);
   }, [orgQuery.data]);
 
   useOrganizationBrandTheme(brandColor || null);
@@ -106,6 +106,10 @@ export function OrganizationSettings({ token }: Props) {
       setFormError(t("orgSettings.domainInvalid"));
       return;
     }
+    if (!mockPaymentEnabled && paymentProvider === "MOCK") {
+      setFormError(t("orgSettings.paymentProviderMockUnavailable"));
+      return;
+    }
     setFormError(null);
     save.mutate();
   };
@@ -124,6 +128,9 @@ export function OrganizationSettings({ token }: Props) {
 
   const branding = brandingQuery.data;
   const busy = save.isPending || uploadAsset.isPending || clearAsset.isPending;
+  const availableProviders = PROVIDERS.filter(
+    (code) => code !== "MOCK" || mockPaymentEnabled || paymentProvider === "MOCK",
+  );
 
   return (
     <section className="space-y-6">
@@ -196,13 +203,18 @@ export function OrganizationSettings({ token }: Props) {
           <span className="mt-0.5 block text-caption text-muted-foreground">
             {t("orgSettings.paymentProviderHint")}
           </span>
+          {!mockPaymentEnabled ? (
+            <span className="mt-0.5 block text-caption text-muted-foreground">
+              {t("orgSettings.paymentProviderMockUnavailable")}
+            </span>
+          ) : null}
           <select
             className="mt-2 w-full rounded-sm border border-border bg-background px-2 py-2 text-body-sm"
-            value={paymentProvider}
+            value={availableProviders.includes(paymentProvider as (typeof PROVIDERS)[number]) ? paymentProvider : "MANUAL"}
             onChange={(event) => setPaymentProvider(event.target.value)}
           >
-            {PROVIDERS.map((code) => (
-              <option key={code} value={code}>
+            {availableProviders.map((code) => (
+              <option key={code} value={code} disabled={code === "MOCK" && !mockPaymentEnabled}>
                 {t(`orgSettings.providers.${code}`, { defaultValue: code })}
               </option>
             ))}

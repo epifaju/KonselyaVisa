@@ -13,15 +13,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrganizationSettingsController {
 
     private final OrganizationSettingsWriteService organizationSettingsWriteService;
+    private final OrganizationPaymentView organizationPaymentView;
 
-    public OrganizationSettingsController(OrganizationSettingsWriteService organizationSettingsWriteService) {
+    public OrganizationSettingsController(
+            OrganizationSettingsWriteService organizationSettingsWriteService,
+            OrganizationPaymentView organizationPaymentView) {
         this.organizationSettingsWriteService = organizationSettingsWriteService;
+        this.organizationPaymentView = organizationPaymentView;
     }
 
     @PatchMapping("/me/settings")
     @PreAuthorize("hasAnyRole('BUSINESS_ADMIN', 'PLATFORM_ADMIN')")
     public ApiResponse<OrganizationResponse> updateMySettings(@RequestBody UpdateOrganizationWhiteLabelRequest request) {
         return ApiResponse.ok(
-                organizationSettingsWriteService.updateCurrent(request), "organization.settings_updated");
+                organizationPaymentView.withRuntimeFlags(organizationSettingsWriteService.updateCurrent(request)),
+                "organization.settings_updated");
     }
 }

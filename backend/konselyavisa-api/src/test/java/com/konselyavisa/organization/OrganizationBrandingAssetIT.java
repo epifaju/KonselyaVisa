@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.konselyavisa.common.exception.BusinessException;
+import com.konselyavisa.document.storage.MinioTestContainers;
 import com.konselyavisa.organization.api.OrganizationBrandingResponse;
 import com.konselyavisa.organization.service.OrganizationBrandingAssetService;
 import com.konselyavisa.organization.service.OrganizationBrandingService;
@@ -23,7 +24,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -39,12 +39,7 @@ class OrganizationBrandingAssetIT {
             .withPassword("konselyavisa");
 
     @Container
-    static final GenericContainer<?> MINIO = new GenericContainer<>("minio/minio:latest")
-            .withEnv("MINIO_ROOT_USER", "minio")
-            .withEnv("MINIO_ROOT_PASSWORD", "minioDevPass1")
-            .withCommand("server", "/data")
-            .withExposedPorts(9000)
-            .waitingFor(Wait.forListeningPort());
+    static final GenericContainer<?> MINIO = MinioTestContainers.create();
 
     @DynamicPropertySource
     static void registerProperties(DynamicPropertyRegistry registry) {

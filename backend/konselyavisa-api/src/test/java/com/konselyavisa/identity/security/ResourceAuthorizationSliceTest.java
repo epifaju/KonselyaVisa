@@ -103,6 +103,11 @@ class ResourceAuthorizationSliceTest {
         mockMvc.perform(post("/api/v1/payments/webhooks/mock")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/payments/webhooks/mock")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
                 .andExpect(status().isOk());
         mockMvc.perform(post("/api/v1/payments/webhooks/STRIPE")
                         .contentType(MediaType.APPLICATION_JSON)
