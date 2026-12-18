@@ -1,0 +1,3 @@
+konselyavisa:
+  payment:
+    mock-allowed: true

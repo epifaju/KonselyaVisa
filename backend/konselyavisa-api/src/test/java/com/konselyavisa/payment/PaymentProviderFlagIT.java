@@ -1,8 +1,10 @@
 package com.konselyavisa.payment;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.konselyavisa.catalog.CatalogIds;
+import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.dossier.CaseService;
 import com.konselyavisa.dossier.api.ApplicantRequest;
 import com.konselyavisa.dossier.api.CaseResponse;
@@ -13,7 +15,7 @@ import com.konselyavisa.organization.domain.FeatureFlag;
 import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.persistence.FeatureFlagRepository;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
-import com.konselyavisa.payment.api.OrderResponse;
+import com.konselyavisa.payment.persistence.CaseOrderRepository;
 import com.konselyavisa.payment.provider.PaymentProviderCodes;
 import com.konselyavisa.tenancy.TenantContext;
 import java.util.HashMap;
@@ -70,6 +72,9 @@ class PaymentProviderFlagIT {
     private FeatureFlagRepository featureFlagRepository;
 
     @Autowired
+    private CaseOrderRepository caseOrderRepository;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @AfterEach
@@ -78,7 +83,7 @@ class PaymentProviderFlagIT {
     }
 
     @Test
-    void stripeCheckoutFallsBackToMockWhenOrgFlagIsOff() {
+    void stripeCheckoutFailsWhenOrgFlagIsOffAndDoesNotCreateMockOrder() {
         TenantContext.setOrganizationId(DemoOrganization.ID);
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             Organization organization = organizationRepository.findById(DemoOrganization.ID).orElseThrow();
@@ -96,7 +101,15 @@ class PaymentProviderFlagIT {
                 CatalogIds.VISA_TOURISM_FR_GW,
                 new ApplicantRequest(
                         "flag-pay@example.com", "Awa", Map.of("nationality", "PT", "passportValidityMonths", 12))));
-        OrderResponse order = paymentService.createCheckout(created.id());
-        assertThat(order.providerCode()).isEqualTo(PaymentProviderCodes.MOCK);
+
+        assertThatThrownBy(() -> paymentService.createCheckout(created.id()))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.provider_disabled");
+
+        TenantContext.setOrganizationId(DemoOrganization.ID);
+        var orders = new TransactionTemplate(transactionManager)
+                .execute(status -> caseOrderRepository.findByCaseFile_IdOrderByCreatedAtDesc(created.id()));
+        assertThat(orders).isEmpty();
     }
 }

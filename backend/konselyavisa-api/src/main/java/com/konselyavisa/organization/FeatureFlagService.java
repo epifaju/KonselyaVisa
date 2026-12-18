@@ -43,9 +43,22 @@ public class FeatureFlagService {
     /**
      * Missing provider flags default to on so MOCK/MANUAL keep working without a seed
      * row. Seed {@code payment.provider.STRIPE} (or later CinetPay) to roll out by org.
+     * Org flag wins over global when {@link TenantContext} has an organization.
      */
     @Transactional(readOnly = true)
     public boolean isPaymentProviderEnabled(String providerCode) {
         return isEnabled(FeatureFlagKeys.paymentProvider(providerCode), true);
+    }
+
+    /**
+     * Global row only ({@code organization_id} is null). Used by unauthenticated MOCK
+     * webhooks before the payment (and therefore the organization) is known.
+     */
+    @Transactional(readOnly = true)
+    public boolean isPaymentProviderEnabledGlobally(String providerCode) {
+        return featureFlagRepository
+                .findByKeyAndOrganizationIdIsNull(FeatureFlagKeys.paymentProvider(providerCode))
+                .map(FeatureFlag::isEnabled)
+                .orElse(true);
     }
 }

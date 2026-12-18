@@ -16,7 +16,10 @@
       "paydunya_unavailable": "O PayDunya está temporariamente indisponível. Tente novamente.",
       "paydunya_amount_invalid": "O montante não é compatível com o PayDunya.",
       "webhook_invalid": "Notificação de pagamento inválida.",
-      "webhook_signature": "Assinatura de pagamento inválida."
+      "webhook_signature": "Assinatura de pagamento inválida.",
+      "mock_disabled": "O pagamento de demonstração não está disponível.",
+      "provider_disabled": "O meio de pagamento desta organização não está disponível de momento.",
+      "provider_unknown": "Este meio de pagamento não é reconhecido."
     },
     "appointment": {
       "already_booked": "Já existe uma marcação.",

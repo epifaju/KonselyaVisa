@@ -24,6 +24,7 @@ spring:
           issuer-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI:http://localhost:8081/realms/konselyavisa}
           jwk-set-uri: ${SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI:http://keycloak:8080/realms/konselyavisa/protocol/openid-connect/certs}
 
+# MOCK stays off here. Compose live demo also activates the demo profile.
 konselyavisa:
   redis:
     enabled: true

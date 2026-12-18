@@ -133,6 +133,8 @@ konselyavisa:
     notify-url: ${CINETPAY_NOTIFY_URL:http://localhost:18083/api/v1/payments/webhooks/CINETPAY}
     return-url: ${CINETPAY_RETURN_URL:http://localhost:5175/?cinetpay=return}
     channels: ${CINETPAY_CHANNELS:ALL}
+  payment:
+    mock-allowed: false
   paydunya:
     master-key: ${PAYDUNYA_MASTER_KEY:}
     private-key: ${PAYDUNYA_PRIVATE_KEY:}

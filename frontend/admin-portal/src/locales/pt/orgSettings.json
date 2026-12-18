@@ -16,7 +16,7 @@
     "domainHint": "Host público (ex. visa.acme.com), sem https://. Vazio = sem resolução por domínio. Ver docs/WHITE_LABEL.md para DNS/TLS.",
     "domainInvalid": "Domínio inválido — apenas o host, sem caminho.",
     "paymentProvider": "Prestador de pagamento",
-    "paymentProviderHint": "A feature flag payment.provider.* também deve estar ativa para Stripe / CinetPay / PayDunya.",
+    "paymentProviderHint": "A feature flag payment.provider.* também deve estar ativa para Stripe / CinetPay / PayDunya. O MOCK só é proposto quando a API o autoriza.",
     "providers": {
       "MOCK": "Mock (demo)",
       "MANUAL": "Manual (balcão)",

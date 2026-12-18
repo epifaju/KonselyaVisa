@@ -141,6 +141,7 @@ class PaymentServiceTest {
         when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
         when(caseOrderRepository.existsByCaseFile_IdAndStatusIn(eq(caseId), any())).thenReturn(false);
         when(organizationRepository.findById(orgId)).thenReturn(Optional.empty());
+        when(paymentProviderAccessGuard.resolveEnabledCode(null)).thenReturn(PaymentProviderCodes.MOCK);
         when(providerRegistry.require(PaymentProviderCodes.MOCK)).thenReturn(paymentProvider);
         when(caseOrderRepository.existsByOrganizationIdAndReference(eq(orgId), any())).thenReturn(true);
 
@@ -152,7 +153,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void createCheckoutUsesConfiguredProviderAndFallsBackWhenSettingsAreBlank() {
+    void createCheckoutUsesConfiguredProviderAndResolvesBlankSettingsThroughGuard() {
         Organization organization = new Organization();
         organization.setId(orgId);
         OrganizationSettings settings = new OrganizationSettings();
@@ -175,12 +176,14 @@ class PaymentServiceTest {
         when(paymentProvider.createCheckout(any()))
                 .thenReturn(new CheckoutSession("ref", "https://pay.example.test", PaymentStatus.PENDING));
         when(orderMapper.toResponse(any(CaseOrder.class), any(Payment.class)))
-                .thenReturn(org.mockito.Mockito.mock(OrderResponse.class));
+                .thenReturn(sampleOrderResponse());
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
 
         service.createCheckout(caseId);
         verify(providerRegistry).require("stripe");
 
         settings.setSettings(null);
+        when(paymentProviderAccessGuard.resolveEnabledCode(null)).thenReturn(PaymentProviderCodes.MOCK);
         when(providerRegistry.require(PaymentProviderCodes.MOCK)).thenReturn(paymentProvider);
         when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
         service.createCheckout(caseId);
@@ -191,6 +194,29 @@ class PaymentServiceTest {
         organization.setSettings(null);
         service.createCheckout(caseId);
         verify(providerRegistry, org.mockito.Mockito.times(3)).require(PaymentProviderCodes.MOCK);
+        verify(paymentProviderAccessGuard, org.mockito.Mockito.times(3)).resolveEnabledCode(null);
+    }
+
+    @Test
+    void createCheckoutDoesNotFallBackToMockWhenGuardRejectsProvider() {
+        Organization organization = new Organization();
+        organization.setId(orgId);
+        OrganizationSettings settings = new OrganizationSettings();
+        settings.setSettings(new java.util.HashMap<>(Map.of("paymentProvider", "STRIPE")));
+        organization.setSettings(settings);
+        CaseFile caseFile = openCase(CaseStatus.CREATED);
+        when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
+        when(caseOrderRepository.existsByCaseFile_IdAndStatusIn(eq(caseId), any())).thenReturn(false);
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization));
+        when(paymentProviderAccessGuard.resolveEnabledCode("STRIPE"))
+                .thenThrow(BusinessException.forbidden("error.payment.provider_disabled"));
+
+        assertThatThrownBy(() -> service.createCheckout(caseId))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.provider_disabled");
+        verify(providerRegistry, never()).require(any());
+        verify(caseOrderRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -211,6 +237,7 @@ class PaymentServiceTest {
         when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
         when(caseOrderRepository.existsByCaseFile_IdAndStatusIn(eq(caseId), any())).thenReturn(false);
         when(organizationRepository.findById(orgId)).thenReturn(Optional.empty());
+        when(paymentProviderAccessGuard.resolveEnabledCode(null)).thenReturn(PaymentProviderCodes.MOCK);
         when(providerRegistry.require(PaymentProviderCodes.MOCK)).thenReturn(paymentProvider);
         when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
         when(caseOrderRepository.existsByOrganizationIdAndReference(eq(orgId), any())).thenReturn(false);
@@ -226,25 +253,34 @@ class PaymentServiceTest {
         });
         when(paymentProvider.createCheckout(any()))
                 .thenReturn(new CheckoutSession("prov-ref-1", "https://pay.example/1", PaymentStatus.PENDING));
-        OrderResponse mapped = new OrderResponse(
-                UUID.randomUUID(),
-                caseId,
-                "ORD-1",
-                "EUR",
-                8500L,
-                OrderStatus.PENDING_PAYMENT,
-                PaymentProviderCodes.MOCK,
-                null);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(any(CaseOrder.class), any(Payment.class))).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
 
         OrderResponse response = service.createCheckout(caseId);
 
-        assertThat(response).isSameAs(mapped);
+        assertThat(response.mockPaymentEnabled()).isTrue();
+        assertThat(response.providerCode()).isEqualTo(PaymentProviderCodes.MOCK);
         ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
         verify(paymentRepository).saveAndFlush(paymentCaptor.capture());
         assertThat(paymentCaptor.getValue().getProviderReference()).isEqualTo("prov-ref-1");
         assertThat(paymentCaptor.getValue().getCheckoutUrl()).isEqualTo("https://pay.example/1");
         assertThat(paymentCaptor.getValue().getStatus()).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
+    void handleWebhookRejectsMockBeforeReceiptsWhenGuardForbidsIt() {
+        org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
+                .when(paymentProviderAccessGuard)
+                .assertMockWebhookAllowedGlobally();
+
+        assertThatThrownBy(() -> service.handleWebhook("MOCK", Map.of("event", "payment.completed")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.mock_disabled");
+        verify(providerRegistry, never()).require(any());
+        verify(webhookReceiptRepository, never()).existsByProviderCodeAndIdempotencyKey(any(), any());
+        verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
     }
 
     @Test
@@ -271,6 +307,31 @@ class PaymentServiceTest {
         service.handleWebhook("mock", Map.of());
 
         verify(paymentRepository, never()).findByProviderCodeAndProviderReference(any(), any());
+        verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
+    }
+
+    @Test
+    void handleWebhookRejectsMockWhenOrgFlagIsOffAfterLookup() {
+        Payment payment = pendingPayment();
+        when(providerRegistry.require("MOCK")).thenReturn(paymentProvider);
+        when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
+        when(paymentProvider.handleWebhook(any(WebhookPayload.class)))
+                .thenReturn(new ParsedWebhook("ref-1", "evt-org-off", true));
+        when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(PaymentProviderCodes.MOCK, "evt-org-off"))
+                .thenReturn(false);
+        when(paymentRepository.findByProviderCodeAndProviderReference(PaymentProviderCodes.MOCK, "ref-1"))
+                .thenReturn(Optional.of(payment));
+        org.mockito.Mockito.doThrow(BusinessException.forbidden("error.payment.mock_disabled"))
+                .when(paymentProviderAccessGuard)
+                .assertMockEnabledForCurrentOrganization();
+
+        assertThatThrownBy(() -> service.handleWebhook("MOCK", Map.of("event", "payment.completed")))
+                .isInstanceOf(BusinessException.class)
+                .extracting(ex -> ((BusinessException) ex).getMessageKey())
+                .isEqualTo("error.payment.mock_disabled");
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(payment.getOrder().getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
+        verify(webhookReceiptRepository, never()).saveAndFlush(any());
         verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
     }
 
@@ -378,6 +439,7 @@ class PaymentServiceTest {
         when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
         when(caseOrderRepository.existsByCaseFile_IdAndStatusIn(eq(caseId), any())).thenReturn(false);
         when(organizationRepository.findById(orgId)).thenReturn(Optional.empty());
+        when(paymentProviderAccessGuard.resolveEnabledCode(null)).thenReturn(PaymentProviderCodes.MOCK);
         when(providerRegistry.require(PaymentProviderCodes.MOCK)).thenReturn(paymentProvider);
         when(paymentProvider.code()).thenReturn(PaymentProviderCodes.MOCK);
         when(caseOrderRepository.existsByOrganizationIdAndReference(eq(orgId), any())).thenReturn(false);
@@ -393,8 +455,9 @@ class PaymentServiceTest {
         });
         when(paymentProvider.createCheckout(any()))
                 .thenReturn(new CheckoutSession("manual-1", "https://pay.example/manual", PaymentStatus.PENDING_MANUAL));
-        OrderResponse mapped = org.mockito.Mockito.mock(OrderResponse.class);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(any(CaseOrder.class), any(Payment.class))).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(false);
 
         service.createCheckout(caseId);
 
@@ -414,10 +477,14 @@ class PaymentServiceTest {
         when(caseOrderRepository.findByCaseFile_IdOrderByCreatedAtDesc(caseId)).thenReturn(List.of(order));
         when(paymentRepository.findFirstByOrder_IdOrderByCreatedAtDesc(order.getId()))
                 .thenReturn(Optional.of(payment));
-        OrderResponse mapped = org.mockito.Mockito.mock(OrderResponse.class);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(order, payment)).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
 
-        assertThat(service.listByCase(caseId)).containsExactly(mapped);
+        assertThat(service.listByCase(caseId)).singleElement().satisfies(response -> {
+            assertThat(response.mockPaymentEnabled()).isTrue();
+            assertThat(response.reference()).isEqualTo("ORD-1");
+        });
     }
 
     @Test
@@ -453,10 +520,12 @@ class PaymentServiceTest {
         when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(
                         eq(PaymentProviderCodes.MOCK), any()))
                 .thenReturn(false);
-        OrderResponse mapped = org.mockito.Mockito.mock(OrderResponse.class);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(payment.getOrder(), payment)).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(false);
 
-        assertThat(service.confirmManual(payment.getId())).isSameAs(mapped);
+        OrderResponse confirmed = service.confirmManual(payment.getId());
+        assertThat(confirmed.mockPaymentEnabled()).isFalse();
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.COMPLETED);
         assertThat(payment.getOrder().getStatus()).isEqualTo(OrderStatus.PAID);
         assertThat(payment.getOrder().getCaseFile().getStatus()).isEqualTo(CaseStatus.IN_PROGRESS);
@@ -470,10 +539,11 @@ class PaymentServiceTest {
         payment.setStatus(PaymentStatus.COMPLETED);
         when(paymentRepository.findDetailedById(payment.getId())).thenReturn(Optional.of(payment));
         when(caseService.requireAccessible(caseId)).thenReturn(payment.getOrder().getCaseFile());
-        OrderResponse mapped = org.mockito.Mockito.mock(OrderResponse.class);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(payment.getOrder(), payment)).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
 
-        assertThat(service.syncFromProvider(payment.getId())).isSameAs(mapped);
+        assertThat(service.syncFromProvider(payment.getId()).mockPaymentEnabled()).isTrue();
         verify(providerRegistry, never()).require(any());
     }
 
@@ -489,10 +559,11 @@ class PaymentServiceTest {
         when(webhookReceiptRepository.existsByProviderCodeAndIdempotencyKey(
                         eq(PaymentProviderCodes.MOCK), any()))
                 .thenReturn(false);
-        OrderResponse mapped = org.mockito.Mockito.mock(OrderResponse.class);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(payment.getOrder(), payment)).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
 
-        assertThat(service.syncFromProvider(payment.getId())).isSameAs(mapped);
+        assertThat(service.syncFromProvider(payment.getId()).status()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.COMPLETED);
         verify(outboxAppender).appendPaymentCompleted(eq(caseId), any());
     }
@@ -505,10 +576,11 @@ class PaymentServiceTest {
         when(providerRegistry.require(PaymentProviderCodes.MOCK)).thenReturn(paymentProvider);
         when(paymentProvider.verify("ref-1"))
                 .thenReturn(new PaymentStatusView(PaymentStatus.FAILED, "ref-1"));
-        OrderResponse mapped = org.mockito.Mockito.mock(OrderResponse.class);
+        OrderResponse mapped = sampleOrderResponse();
         when(orderMapper.toResponse(payment.getOrder(), payment)).thenReturn(mapped);
+        when(paymentProviderAccessGuard.isMockPaymentEnabled()).thenReturn(true);
 
-        assertThat(service.syncFromProvider(payment.getId())).isSameAs(mapped);
+        assertThat(service.syncFromProvider(payment.getId()).providerCode()).isEqualTo(PaymentProviderCodes.MOCK);
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
         verify(outboxAppender, never()).appendPaymentCompleted(any(), any());
     }
@@ -531,6 +603,19 @@ class PaymentServiceTest {
 
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.COMPLETED);
         verify(outboxAppender).appendPaymentCompleted(eq(caseId), any());
+    }
+
+    private OrderResponse sampleOrderResponse() {
+        return new OrderResponse(
+                UUID.randomUUID(),
+                caseId,
+                "ORD-1",
+                "EUR",
+                8500L,
+                OrderStatus.PENDING_PAYMENT,
+                PaymentProviderCodes.MOCK,
+                null,
+                false);
     }
 
     private CaseFile openCase(CaseStatus status) {

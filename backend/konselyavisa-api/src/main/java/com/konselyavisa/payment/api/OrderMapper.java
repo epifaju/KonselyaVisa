@@ -18,5 +18,6 @@ public interface OrderMapper {
     @Mapping(target = "status", source = "order.status")
     @Mapping(target = "providerCode", source = "order.providerCode")
     @Mapping(target = "payment", source = "payment")
+    @Mapping(target = "mockPaymentEnabled", ignore = true)
     OrderResponse toResponse(CaseOrder order, Payment payment);
 }

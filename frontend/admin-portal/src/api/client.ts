@@ -149,6 +149,7 @@ export type Order = {
   amountMinor: number;
   status: string;
   providerCode: string;
+  mockPaymentEnabled?: boolean;
   payment: Payment | null;
 };
 

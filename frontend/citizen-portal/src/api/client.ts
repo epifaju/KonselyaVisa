@@ -110,6 +110,7 @@ export type Order = {
   amountMinor: number;
   status: string;
   providerCode: string;
+  mockPaymentEnabled?: boolean;
   payment: {
     id: string;
     providerCode: string;
@@ -118,6 +119,15 @@ export type Order = {
     checkoutUrl: string | null;
   } | null;
 };
+
+export function canCompleteMockPayment(order: Order | undefined): boolean {
+  return (
+    order?.mockPaymentEnabled === true &&
+    order.providerCode === "MOCK" &&
+    order.payment?.status === "PENDING" &&
+    Boolean(order.payment.providerReference)
+  );
+}
 
 export type AppointmentSlot = {
   id: string;
@@ -207,7 +217,11 @@ export async function completeMockPayment(providerReference: string) {
     }),
   });
   if (!response.ok) {
-    throw new ApiError(response.status, "error.payment.webhook_invalid");
+    const json = (await response.json().catch(() => null)) as { messageKey?: string } | null;
+    throw new ApiError(
+      response.status,
+      json?.messageKey ?? "error.payment.webhook_invalid",
+    );
   }
 }
 

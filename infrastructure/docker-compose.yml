@@ -208,7 +208,7 @@ services:
       dockerfile: Dockerfile
     container_name: konselyavisa-backend
     environment:
-      SPRING_PROFILES_ACTIVE: docker
+      SPRING_PROFILES_ACTIVE: docker,demo
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-konselyavisa}
       SPRING_DATASOURCE_USERNAME: konselyavisa_app
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-konselyavisa}

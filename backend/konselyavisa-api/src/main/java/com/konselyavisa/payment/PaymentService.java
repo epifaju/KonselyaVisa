@@ -114,14 +114,14 @@ public class PaymentService {
         if (session.paymentStatus() == PaymentStatus.PENDING_MANUAL) {
             order.setStatus(OrderStatus.PENDING_MANUAL);
         }
-        return orderMapper.toResponse(order, payment);
+        return toOrderResponse(order, payment);
     }
 
     @Transactional(readOnly = true)
     public List<OrderResponse> listByCase(UUID caseId) {
         caseService.requireAccessible(caseId);
         return caseOrderRepository.findByCaseFile_IdOrderByCreatedAtDesc(caseId).stream()
-                .map(order -> orderMapper.toResponse(
+                .map(order -> toOrderResponse(
                         order, paymentRepository.findFirstByOrder_IdOrderByCreatedAtDesc(order.getId()).orElse(null)))
                 .toList();
     }
@@ -138,7 +138,7 @@ public class PaymentService {
         }
         recordReceipt(payment, payment.getProviderCode(), "manual-confirm-" + payment.getId());
         completeIfNeeded(payment);
-        return orderMapper.toResponse(payment.getOrder(), payment);
+        return toOrderResponse(payment.getOrder(), payment);
     }
 
     /**
@@ -169,7 +169,7 @@ public class PaymentService {
                 .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
         CaseFile caseFile = caseService.requireAccessible(payment.getOrder().getCaseFile().getId());
         if (payment.getStatus() == PaymentStatus.COMPLETED) {
-            return orderMapper.toResponse(payment.getOrder(), payment);
+            return toOrderResponse(payment.getOrder(), payment);
         }
         assertCaseOpenForPayment(caseFile);
         PaymentProvider provider = providerRegistry.require(payment.getProviderCode());
@@ -180,10 +180,14 @@ public class PaymentService {
         } else if (view.status() == PaymentStatus.FAILED && payment.getStatus() != PaymentStatus.COMPLETED) {
             payment.setStatus(PaymentStatus.FAILED);
         }
-        return orderMapper.toResponse(payment.getOrder(), payment);
+        return toOrderResponse(payment.getOrder(), payment);
     }
 
     private void processWebhook(String providerCode, WebhookPayload payload) {
+        boolean mockWebhook = PaymentProviderCodes.MOCK.equalsIgnoreCase(providerCode);
+        if (mockWebhook) {
+            paymentProviderAccessGuard.assertMockWebhookAllowedGlobally();
+        }
         PaymentProvider provider = providerRegistry.require(providerCode);
         ParsedWebhook parsed = provider.handleWebhook(payload);
         if (parsed.ignored()) {
@@ -196,6 +200,9 @@ public class PaymentService {
                 .findByProviderCodeAndProviderReference(provider.code(), parsed.providerReference())
                 .orElseThrow(() -> BusinessException.notFound("error.payment.not_found"));
         TenantContext.setOrganizationId(payment.getOrganizationId());
+        if (mockWebhook) {
+            paymentProviderAccessGuard.assertMockEnabledForCurrentOrganization();
+        }
         recordReceipt(payment, provider.code(), parsed.idempotencyKey());
         if (!parsed.completed()) {
             if (payment.getStatus() != PaymentStatus.COMPLETED) {
@@ -254,15 +261,29 @@ public class PaymentService {
                 .findById(organizationId)
                 .map(organization -> {
                     if (organization.getSettings() == null || organization.getSettings().getSettings() == null) {
-                        return PaymentProviderCodes.MOCK;
+                        return paymentProviderAccessGuard.resolveEnabledCode(null);
                     }
                     Object code = organization.getSettings().getSettings().get("paymentProvider");
                     if (code instanceof String value && !value.isBlank()) {
                         return paymentProviderAccessGuard.resolveEnabledCode(value);
                     }
-                    return PaymentProviderCodes.MOCK;
+                    return paymentProviderAccessGuard.resolveEnabledCode(null);
                 })
-                .orElse(PaymentProviderCodes.MOCK);
+                .orElseGet(() -> paymentProviderAccessGuard.resolveEnabledCode(null));
+    }
+
+    private OrderResponse toOrderResponse(CaseOrder order, Payment payment) {
+        OrderResponse mapped = orderMapper.toResponse(order, payment);
+        return new OrderResponse(
+                mapped.id(),
+                mapped.caseId(),
+                mapped.reference(),
+                mapped.currency(),
+                mapped.amountMinor(),
+                mapped.status(),
+                mapped.providerCode(),
+                mapped.payment(),
+                paymentProviderAccessGuard.isMockPaymentEnabled());
     }
 
     private String nextReference(UUID organizationId) {

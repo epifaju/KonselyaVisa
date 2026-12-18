@@ -11,4 +11,5 @@ public record OrderResponse(
         long amountMinor,
         OrderStatus status,
         String providerCode,
-        PaymentResponse payment) {}
+        PaymentResponse payment,
+        boolean mockPaymentEnabled) {}

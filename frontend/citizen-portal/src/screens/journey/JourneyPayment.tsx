@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { Order } from "@/api/client";
+import { canCompleteMockPayment, type Order } from "@/api/client";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -44,11 +44,11 @@ export function JourneyPayment({
         {amount} · {t(`status.order.${order.status}`, { defaultValue: order.status })}
       </p>
       <p className="text-body-sm text-muted-foreground">{t("journey.paymentHint")}</p>
-      {order.payment?.status === "PENDING" && order.providerCode === "MOCK" ? (
+      {canCompleteMockPayment(order) ? (
         <Button
           type="button"
           className="w-full"
-          disabled={payPending || !order.payment.providerReference}
+          disabled={payPending}
           onClick={() => onMockPay(order.payment!.providerReference!)}
         >
           {t("journey.payAndSubmit")}

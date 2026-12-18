@@ -94,6 +94,16 @@ class FeatureFlagServiceTest {
         verify(featureFlagRepository).findByKeyAndOrganizationIdIsNull(eq("payment.provider.STRIPE"));
     }
 
+    @Test
+    void isPaymentProviderEnabledGloballyIgnoresOrganizationOverride() {
+        TenantContext.setOrganizationId(orgId);
+        when(featureFlagRepository.findByKeyAndOrganizationIdIsNull("payment.provider.MOCK"))
+                .thenReturn(Optional.of(flag(false)));
+
+        assertThat(service.isPaymentProviderEnabledGlobally("mock")).isFalse();
+        verify(featureFlagRepository, never()).findByKeyAndOrganizationId(any(), any());
+    }
+
     private static FeatureFlag flag(boolean enabled) {
         FeatureFlag featureFlag = new FeatureFlag();
         featureFlag.setEnabled(enabled);

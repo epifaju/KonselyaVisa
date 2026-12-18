@@ -68,7 +68,7 @@ npm run dev
 ```
 
 Open http://localhost:5175 and sign in as `citizen.dev` / `CitizenDev!23`.
-From there you can create a visa case, upload documents, pay (MOCK by default, Stripe when the org is switched), and book a slot.
+From there you can create a visa case, upload documents, pay (MOCK on the `local` / `demo` / `test` profiles when flag `payment.provider.MOCK` is on; Stripe when the org is switched), and book a slot.
 
 Company workspace (same portal): `company.dev` / `CompanyDev!23` sees a dense list with status counters and a creator column; `company.admin.dev` sees every company-created case in the org. Re-import the Keycloak realm if those users are missing.
 
@@ -120,14 +120,18 @@ Puis ouvrir Mailpit : trois sujets distincts (Checklist / Facture / Relance). Po
 
 ## Stripe
 
-The default demo org still uses `paymentProvider: MOCK`. To take a real card:
+See [`docs/STRIPE_TEST_PAYMENTS.md`](docs/STRIPE_TEST_PAYMENTS.md). Use **test** keys only (`sk_test_…`). Never commit live keys.
 
-1. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (see `.env.example`).
+The default demo org still uses `paymentProvider: MOCK` while the `demo` profile and flag `payment.provider.MOCK` are on. To take a real card:
+
+1. Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` (see `.env.example`). Test keys only.
 2. Set `organization_settings.settings.paymentProvider` to `"STRIPE"`.
-3. Enable `feature_flags` key `payment.provider.STRIPE` for that org (global seed is off; demo org is on). If the flag is off, checkout falls back to MOCK.
+3. Enable `feature_flags` key `payment.provider.STRIPE` for that org (global seed is off; demo org is on). If the flag is off, checkout fails (`error.payment.provider_disabled`).
 4. Forward events: `stripe listen --forward-to localhost:18083/api/v1/payments/webhooks/STRIPE`.
 
 Checkout, verify and webhooks stay inside `StripePaymentProvider` / `LiveStripeGateway`. Completing a payment still only happens in Spring (`PAYMENT_COMPLETED` outbox). After returning from Checkout, the citizen can click **Confirm Stripe payment** (`POST /api/v1/payments/{id}/sync`) if the webhook has not arrived yet.
+
+MOCK is refused outside profiles `local`, `demo`, and `test` (`konselyavisa.payment.mock-allowed`). `POST /api/v1/payments/webhooks/MOCK` then returns 403.
 
 ## CinetPay
 
@@ -135,7 +139,7 @@ Mobile money / cartes Afrique de l’Ouest. n8n ne décide jamais du statut de p
 
 1. Set `CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY` (see `.env.example`).
 2. Set `organization_settings.settings.paymentProvider` to `"CINETPAY"`.
-3. Enable `feature_flags` key `payment.provider.CINETPAY` (global seed is off; demo org is on). Flag off → checkout falls back to MOCK.
+3. Enable `feature_flags` key `payment.provider.CINETPAY` (global seed is off; demo org is on). Flag off → checkout fails (`error.payment.provider_disabled`).
 4. Point the CinetPay notify URL to `http://localhost:18083/api/v1/payments/webhooks/CINETPAY` (HMAC + `payment/check` before completing).
 
 The citizen is sent to CinetPay `payment_url`. Spring records `PAYMENT_COMPLETED` once, even if CinetPay retries the IPN.
@@ -146,7 +150,7 @@ Mobile money Afrique de l’Ouest (Payment and Redirection). n8n ne décide jama
 
 1. Set `PAYDUNYA_MASTER_KEY`, `PAYDUNYA_PRIVATE_KEY`, `PAYDUNYA_TOKEN` (see `.env.example`).
 2. Set `organization_settings.settings.paymentProvider` to `"PAYDUNYA"`.
-3. Enable `feature_flags` key `payment.provider.PAYDUNYA` (global seed is off; demo org is on). Flag off → checkout falls back to MOCK.
+3. Enable `feature_flags` key `payment.provider.PAYDUNYA` (global seed is off; demo org is on). Flag off → checkout fails (`error.payment.provider_disabled`).
 4. Point the PayDunya callback URL to `http://localhost:18083/api/v1/payments/webhooks/PAYDUNYA` (SHA-512 MasterKey + `checkout-invoice/confirm` before completing).
 5. Sandbox by default (`PAYDUNYA_API_BASE_URL=https://app.paydunya.com/sandbox-api`); live: `https://app.paydunya.com/api`.
 

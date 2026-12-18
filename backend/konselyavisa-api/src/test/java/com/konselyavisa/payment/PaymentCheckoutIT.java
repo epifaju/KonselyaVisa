@@ -88,6 +88,7 @@ class PaymentCheckoutIT {
         assertThat(order.currency()).isEqualTo("EUR");
         assertThat(order.status()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(order.providerCode()).isEqualTo("MOCK");
+        assertThat(order.mockPaymentEnabled()).isTrue();
         assertThat(order.payment().providerReference()).startsWith("mock_");
 
         Map<String, Object> webhook = Map.of(
@@ -103,6 +104,7 @@ class PaymentCheckoutIT {
         TenantContext.setOrganizationId(DemoOrganization.ID);
         OrderResponse paid = paymentService.listByCase(created.id()).getFirst();
         assertThat(paid.status()).isEqualTo(OrderStatus.PAID);
+        assertThat(paid.mockPaymentEnabled()).isTrue();
         assertThat(paid.payment().status()).isEqualTo(PaymentStatus.COMPLETED);
 
         TransactionTemplate template = new TransactionTemplate(transactionManager);

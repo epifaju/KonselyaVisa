@@ -19,6 +19,8 @@ management:
       export:
         enabled: false
 konselyavisa:
+  payment:
+    mock-allowed: true
   redis:
     enabled: false
   keycloak:

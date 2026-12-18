@@ -7,6 +7,7 @@ import {
   apiGet,
   apiPost,
   apiUpload,
+  canCompleteMockPayment,
   completeMockPayment,
   loc,
   publishedVersion,
@@ -107,7 +108,16 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
     onSuccess: refresh,
   });
   const mockPay = useMutation({
-    mutationFn: (providerReference: string) => completeMockPayment(providerReference),
+    mutationFn: (providerReference: string) => {
+      const current = queryClient.getQueryData<Order[]>(["case-orders", caseId])?.[0];
+      if (
+        !canCompleteMockPayment(current) ||
+        current?.payment?.providerReference !== providerReference
+      ) {
+        return Promise.resolve();
+      }
+      return completeMockPayment(providerReference);
+    },
     onSuccess: refresh,
   });
   const syncPay = useMutation({
@@ -167,7 +177,12 @@ export function CaseJourney({ token, caseId, onBack }: Props) {
       checkoutPending={checkout.isPending}
       payPending={mockPay.isPending || syncPay.isPending}
       onCheckout={() => checkout.mutate()}
-      onMockPay={(reference) => mockPay.mutate(reference)}
+      onMockPay={(reference) => {
+        if (!canCompleteMockPayment(order) || order?.payment?.providerReference !== reference) {
+          return;
+        }
+        mockPay.mutate(reference);
+      }}
       onStripeConfirm={(paymentId) => syncPay.mutate(paymentId)}
     />
   );
