@@ -3,6 +3,7 @@ package com.konselyavisa.organization.service;
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.document.storage.ObjectStorage;
 import com.konselyavisa.organization.OrganizationBrandingAssets;
+import com.konselyavisa.organization.OrganizationSettingsRuntime;
 import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.persistence.OrganizationRepository;
 import com.konselyavisa.tenancy.TenantContext;
@@ -50,6 +51,7 @@ public class OrganizationBrandingAssetService {
         Organization organization = requireOrg(organizationId);
         String key = OrganizationBrandingAssets.storageKey(organizationId, asset);
         objectStorage.put(key, bytes, contentType);
+        OrganizationSettingsRuntime.stripRuntimeOnly(organization.getSettings().getSettings());
         organization.getSettings().getSettings().put(OrganizationBrandingAssets.contentTypeKey(asset), contentType);
     }
 

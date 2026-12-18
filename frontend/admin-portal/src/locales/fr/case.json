@@ -7,6 +7,7 @@
     "payments": "Paiements",
     "appointments": "Rendez-vous",
     "download": "Télécharger",
+    "contentPurged": "Contenu purgé",
     "accept": "Accepter",
     "correct": "Demander une correction",
     "sendCorrection": "Envoyer la demande de correction",
@@ -91,6 +92,9 @@
   "error": {
     "catalog": {
       "eligibility_rules_required": "Une procédure ne peut pas être publiée sans règle d’éligibilité."
+    },
+    "document": {
+      "content_purged": "Le contenu de cette pièce a été purgé et n’est plus disponible."
     },
     "case": {
       "documents_pending": "Toutes les pièces exigées doivent être acceptées avant la clôture.",

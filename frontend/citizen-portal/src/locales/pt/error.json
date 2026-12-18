@@ -29,7 +29,8 @@
     "document": {
       "content_type_not_allowed": "Tipo de ficheiro não permitido (PDF, JPEG, PNG, WebP).",
       "too_large": "Ficheiro demasiado grande (máx. 10 MB).",
-      "correction_requested": "Um documento deve ser reenviado. Abra o processo para o voltar a enviar."
+      "correction_requested": "Um documento deve ser reenviado. Abra o processo para o voltar a enviar.",
+      "content_purged": "O conteúdo deste documento foi purgado e já não está disponível."
     },
     "organization": {
       "missing": "A sua conta não está associada a uma organização. Termine a sessão e volte a entrar."

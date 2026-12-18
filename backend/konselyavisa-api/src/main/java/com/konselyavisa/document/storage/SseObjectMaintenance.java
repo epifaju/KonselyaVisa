@@ -17,7 +17,8 @@ import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 
 /**
  * Historical objects written before SSE-S3 stay unencrypted until rewritten.
- * Startup only reports the count; operators run {@link #rewriteUnencryptedObjects()}.
+ * Operators run {@link #rewriteUnencryptedObjects()} or enable
+ * {@code konselyavisa.storage.sse-rewrite-on-startup}.
  */
 @Component
 public class SseObjectMaintenance {
@@ -66,6 +67,9 @@ public class SseObjectMaintenance {
                     .metadataDirective(MetadataDirective.COPY)
                     .serverSideEncryption(ServerSideEncryption.AES256)
                     .build());
+            if (!isEncrypted(key)) {
+                throw new IllegalStateException("Object remained unencrypted after SSE-S3 rewrite");
+            }
             rewritten++;
         }
         log.info("Rewrote {} object(s) with SSE-S3 in bucket {}", rewritten, properties.getBucket());

@@ -22,7 +22,8 @@ public record DocumentResponse(
         Map<String, String> documentValidations,
         BigDecimal aiConfidence,
         ExtractionSource extractionSource,
-        Instant createdAt) {
+        Instant createdAt,
+        boolean contentPurged) {
 
     public DocumentResponse withExtractedFields(Map<String, String> fields) {
         return new DocumentResponse(
@@ -40,6 +41,7 @@ public record DocumentResponse(
                 documentValidations,
                 aiConfidence,
                 extractionSource,
-                createdAt);
+                createdAt,
+                contentPurged);
     }
 }

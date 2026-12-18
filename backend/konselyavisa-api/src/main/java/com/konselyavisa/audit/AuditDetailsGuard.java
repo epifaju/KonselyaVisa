@@ -1,14 +1,25 @@
 package com.konselyavisa.audit;
 
 import com.konselyavisa.common.exception.BusinessException;
-import com.konselyavisa.dossier.ApplicantFactsGuard;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
+/**
+ * Audit details keep a closed set of non-identity keys. Unknown or nested values are rejected.
+ */
 public final class AuditDetailsGuard {
+
+    static final Set<String> ALLOWED_KEYS = Set.of(
+            "caseId",
+            "documentId",
+            "requirementCode",
+            "messageKey",
+            "reference",
+            "decision",
+            "paymentId",
+            "orderId",
+            "providerCode");
 
     private AuditDetailsGuard() {}
 
@@ -16,39 +27,16 @@ public final class AuditDetailsGuard {
         if (details == null || details.isEmpty()) {
             return Map.of();
         }
-        return sanitizeMap(details);
-    }
-
-    private static Map<String, Object> sanitizeMap(Map<String, Object> details) {
-        ApplicantFactsGuard.sanitize(details);
         Map<String, Object> copy = new LinkedHashMap<>();
-        details.forEach((key, value) -> copy.put(key, sanitizeValue(value)));
-        for (String key : copy.keySet()) {
-            String normalized = key.toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
-            if (normalized.contains("passportnumber") || normalized.contains("extractedfields")) {
-                throw BusinessException.badRequest("error.case.sensitive_fact_forbidden");
+        details.forEach((key, value) -> {
+            if (key == null || !ALLOWED_KEYS.contains(key)) {
+                throw BusinessException.badRequest("error.audit.details_forbidden");
             }
-        }
+            if (value != null && !(value instanceof String) && !(value instanceof Number) && !(value instanceof Boolean)) {
+                throw BusinessException.badRequest("error.audit.details_forbidden");
+            }
+            copy.put(key, value);
+        });
         return copy;
-    }
-
-    private static Object sanitizeValue(Object value) {
-        if (value instanceof Map<?, ?> nested) {
-            Map<String, Object> nestedMap = new LinkedHashMap<>();
-            nested.forEach((key, nestedValue) -> {
-                if (key instanceof String text) {
-                    nestedMap.put(text, nestedValue);
-                }
-            });
-            return sanitizeMap(nestedMap);
-        }
-        if (value instanceof List<?> list) {
-            List<Object> copy = new ArrayList<>();
-            for (Object item : list) {
-                copy.add(sanitizeValue(item));
-            }
-            return copy;
-        }
-        return value;
     }
 }

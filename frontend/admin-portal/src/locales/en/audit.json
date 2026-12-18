@@ -8,6 +8,12 @@
     "action": "Action",
     "resource": "Resource",
     "actor": "Actor",
+    "actorRecorded": "Recorded actor",
+    "resources": {
+      "CASE": "Case",
+      "DOCUMENT": "Document",
+      "PAYMENT": "Payment"
+    },
     "actions": {
       "CASE_VIEWED": "Case viewed",
       "DOCUMENT_DOWNLOADED": "Document downloaded",

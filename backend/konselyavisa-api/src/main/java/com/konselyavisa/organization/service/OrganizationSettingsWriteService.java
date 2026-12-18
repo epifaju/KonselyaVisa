@@ -2,6 +2,7 @@ package com.konselyavisa.organization.service;
 
 import com.konselyavisa.common.exception.BusinessException;
 import com.konselyavisa.organization.OrganizationBrandingSettings;
+import com.konselyavisa.organization.OrganizationSettingsRuntime;
 import com.konselyavisa.organization.api.OrganizationMapper;
 import com.konselyavisa.organization.api.OrganizationResponse;
 import com.konselyavisa.organization.api.UpdateOrganizationWhiteLabelRequest;
@@ -50,6 +51,7 @@ public class OrganizationSettingsWriteService {
                 .findById(organizationId)
                 .orElseThrow(() -> BusinessException.notFound("error.organization.not_found"));
         Map<String, Object> settings = organization.getSettings().getSettings();
+        OrganizationSettingsRuntime.stripRuntimeOnly(settings);
         applyBrandColor(settings, request.brandColor());
         applyDomain(settings, request.domain());
         applyPaymentProvider(settings, request.paymentProvider());

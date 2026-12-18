@@ -116,7 +116,7 @@ public class DocumentReviewService {
                 .findByIdAndCaseFile_Id(documentId, caseId)
                 .orElseThrow(() -> BusinessException.notFound("error.document.not_found"));
         if (document.isContentPurged()) {
-            throw BusinessException.badRequest("error.document.content_purged");
+            throw BusinessException.notFound("error.document.content_purged");
         }
         return document;
     }

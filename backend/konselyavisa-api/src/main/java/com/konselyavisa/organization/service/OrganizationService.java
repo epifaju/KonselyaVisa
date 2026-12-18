@@ -6,6 +6,7 @@ import com.konselyavisa.organization.api.CreateOrganizationRequest;
 import com.konselyavisa.organization.api.OrganizationMapper;
 import com.konselyavisa.organization.api.OrganizationResponse;
 import com.konselyavisa.organization.api.UpdateOrganizationRequest;
+import com.konselyavisa.organization.OrganizationSettingsRuntime;
 import com.konselyavisa.organization.domain.Organization;
 import com.konselyavisa.organization.domain.OrganizationSettings;
 import com.konselyavisa.organization.domain.OrganizationStatus;
@@ -15,6 +16,7 @@ import com.konselyavisa.payment.provider.PaymentProviderCodes;
 import com.konselyavisa.tenancy.TenantContext;
 import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -75,8 +77,10 @@ public class OrganizationService {
         OrganizationSettings settings = new OrganizationSettings();
         settings.setOrganization(organization);
         if (request.settings() != null) {
-            assertMockSettingAllowed(request.settings(), null);
-            settings.setSettings(new HashMap<>(request.settings()));
+            Map<String, Object> incoming = new HashMap<>(request.settings());
+            OrganizationSettingsRuntime.stripRuntimeOnly(incoming);
+            assertMockSettingAllowed(incoming, null);
+            settings.setSettings(incoming);
         }
         organization.setSettings(settings);
         return organizationMapper.toResponse(organizationRepository.save(organization));
@@ -102,8 +106,11 @@ public class OrganizationService {
             organization.setStatus(request.status());
         }
         if (request.settings() != null) {
-            assertMockSettingAllowed(request.settings(), id);
-            organization.getSettings().getSettings().putAll(request.settings());
+            Map<String, Object> incoming = new HashMap<>(request.settings());
+            OrganizationSettingsRuntime.stripRuntimeOnly(incoming);
+            OrganizationSettingsRuntime.stripRuntimeOnly(organization.getSettings().getSettings());
+            assertMockSettingAllowed(incoming, id);
+            organization.getSettings().getSettings().putAll(incoming);
         }
         return organizationMapper.toResponse(organization);
     }

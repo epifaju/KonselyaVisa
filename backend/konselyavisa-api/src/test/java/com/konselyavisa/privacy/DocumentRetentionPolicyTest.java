@@ -29,6 +29,18 @@ class DocumentRetentionPolicyTest {
     }
 
     @Test
+    void requirementCodesMatchCaseInsensitively() {
+        ProcedureVersion version = versionWith(365, 90);
+        Instant uploadedAt = Instant.parse("2026-01-01T00:00:00Z");
+        OrganizationDpaAgreement dpa = dpa(1);
+
+        assertThat(policy.retentionUntil(version, "passport", uploadedAt, dpa))
+                .isEqualTo(uploadedAt.plus(365, ChronoUnit.DAYS));
+        assertThat(policy.retentionUntil(version, "Photo", uploadedAt, dpa))
+                .isEqualTo(uploadedAt.plus(90, ChronoUnit.DAYS));
+    }
+
+    @Test
     void dpaDurationIsTheFloorWhenLongerThanTheDocumentCode() {
         ProcedureVersion version = versionWith(365, 90);
         Instant uploadedAt = Instant.parse("2026-01-01T00:00:00Z");

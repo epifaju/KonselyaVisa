@@ -55,7 +55,7 @@ public class StubDocumentExtractionService implements DocumentExtractionService 
                 .findByIdAndCaseFile_Id(documentId, caseId)
                 .orElseThrow(() -> BusinessException.notFound("error.document.not_found"));
         if (document.isContentPurged()) {
-            throw BusinessException.badRequest("error.document.content_purged");
+            throw BusinessException.notFound("error.document.content_purged");
         }
         document.setExtractedFieldsCipher(extractedFieldsCrypto.encrypt(sanitizeRequired(request.extractedFields())));
         document.setDocumentValidations(sanitizeOptional(request.documentValidations()));

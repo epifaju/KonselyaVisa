@@ -31,12 +31,14 @@ Keep the key with the other environment secrets. Rotate only with a documented r
 
 Objects already stored in `minio_data` **before** SSE was enabled stay unencrypted until they are rewritten. New `put` calls send `AES256` and the API fails closed if the stored object is not encrypted. Bucket default encryption is applied at startup; a failure aborts storage rather than writing plaintext.
 
-On API startup, `SseStartupCheck` logs how many objects still lack SSE-S3. It does **not** rewrite them.
+On API startup, `SseStartupCheck` logs how many objects still lack SSE-S3. It does **not** rewrite them unless `KONSELYAVISA_STORAGE_SSE_REWRITE_ON_STARTUP=true`.
 
 Rewrite / backfill (same bucket, copy-in-place with SSE):
 
 1. Confirm MinIO is running **with** the same `MINIO_KMS_SECRET_KEY` that will remain in use.
-2. Copy each object onto itself with SSE-S3. Example with the MinIO client (`mc`) against the local API port:
+2. Run the rewrite once, using either path:
+   - Set `KONSELYAVISA_STORAGE_SSE_REWRITE_ON_STARTUP=true` and restart the API. Startup copies each unencrypted object onto itself with `AES256`, verifies `HEAD`, and **fails closed** if any object remains unencrypted.
+   - Or copy with the MinIO client (`mc`) against the local API port:
 
 ```
 mc alias set konselya http://localhost:9010 minio minioDevPass1
@@ -44,8 +46,8 @@ mc encrypt set sse-s3 konselya/konselyavisa-docs
 mc cp --recursive konselya/konselyavisa-docs konselya/konselyavisa-docs
 ```
 
-   The API bean `SseObjectMaintenance.rewriteUnencryptedObjects()` does the same copy-in-place with `AES256` for keys whose `HEAD` is not already encrypted.
-3. Re-run the startup check (restart the API) and confirm the unencrypted count is `0`.
+   The API bean `SseObjectMaintenance.rewriteUnencryptedObjects()` is the same copy-in-place used by the startup flag.
+3. Set the rewrite flag back to `false`, restart the API, and confirm the unencrypted count is `0`.
 
 Until that rewrite, do not claim that historical objects are encrypted.
 

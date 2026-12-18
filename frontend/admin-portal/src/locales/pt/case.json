@@ -7,6 +7,7 @@
     "payments": "Pagamentos",
     "appointments": "Marcações",
     "download": "Descarregar",
+    "contentPurged": "Conteúdo purgado",
     "accept": "Aceitar",
     "correct": "Pedir correção",
     "sendCorrection": "Enviar o pedido de correção",
@@ -91,6 +92,9 @@
   "error": {
     "catalog": {
       "eligibility_rules_required": "Um procedimento não pode ser publicado sem regra de elegibilidade."
+    },
+    "document": {
+      "content_purged": "O conteúdo deste documento foi purgado e já não está disponível."
     },
     "case": {
       "documents_pending": "Todos os documentos exigidos devem ser aceites antes do encerramento.",

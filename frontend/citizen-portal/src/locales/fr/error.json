@@ -29,7 +29,8 @@
     "document": {
       "content_type_not_allowed": "Type de fichier non autorisé (PDF, JPEG, PNG, WebP).",
       "too_large": "Fichier trop volumineux (10 Mo max).",
-      "correction_requested": "Une pièce doit être reprise. Ouvrez le dossier pour la renvoyer."
+      "correction_requested": "Une pièce doit être reprise. Ouvrez le dossier pour la renvoyer.",
+      "content_purged": "Le contenu de cette pièce a été purgé et n’est plus disponible."
     },
     "organization": {
       "missing": "Votre compte n’est pas rattaché à une organisation. Déconnectez-vous puis reconnectez-vous."

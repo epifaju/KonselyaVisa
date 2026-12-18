@@ -125,6 +125,18 @@ class OrganizationSettingsWriteServiceTest {
     }
 
     @Test
+    void updateCurrentStripsRuntimeMockPaymentEnabled() {
+        TenantContext.setOrganizationId(orgId);
+        Organization organization = organization(new HashMap<>(Map.of("mockPaymentEnabled", true, "brandColor", "#112233")));
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization));
+        OrganizationResponse mapped = org.mockito.Mockito.mock(OrganizationResponse.class);
+        when(organizationMapper.toResponse(organization)).thenReturn(mapped);
+
+        assertThat(service.updateCurrent(new UpdateOrganizationWhiteLabelRequest("#1a4d8c", null, null))).isSameAs(mapped);
+        assertThat(organization.getSettings().getSettings()).doesNotContainKey("mockPaymentEnabled");
+    }
+
+    @Test
     void updateCurrentNormalizesValidWhiteLabelFields() {
         TenantContext.setOrganizationId(orgId);
         Organization organization = organization(new HashMap<>());

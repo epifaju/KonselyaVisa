@@ -104,6 +104,7 @@ export type CaseDocument = {
   aiConfidence?: number | null;
   extractionSource?: string | null;
   createdAt: string;
+  contentPurged?: boolean;
 };
 
 export type DocumentHashMatch = {
@@ -274,7 +275,8 @@ export async function downloadDocument(token: string, caseId: string, documentId
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
-    throw new Error(`http_${response.status}`);
+    const json = (await response.json().catch(() => null)) as { messageKey?: string } | null;
+    throw new ApiError(json?.messageKey ?? `http_${response.status}`);
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

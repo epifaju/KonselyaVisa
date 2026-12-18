@@ -29,7 +29,8 @@
     "document": {
       "content_type_not_allowed": "File type not allowed (PDF, JPEG, PNG, WebP).",
       "too_large": "File too large (10 MB max).",
-      "correction_requested": "A document needs to be resubmitted. Open the case to upload it again."
+      "correction_requested": "A document needs to be resubmitted. Open the case to upload it again.",
+      "content_purged": "This document content has been purged and is no longer available."
     },
     "organization": {
       "missing": "Your account is not linked to an organization. Sign out and sign in again."

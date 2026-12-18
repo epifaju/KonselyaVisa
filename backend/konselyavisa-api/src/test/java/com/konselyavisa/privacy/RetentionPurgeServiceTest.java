@@ -90,6 +90,9 @@ class RetentionPurgeServiceTest {
         org.mockito.Mockito.lenient()
                 .when(documentRetentionClaimer.lockDue(any(), anyInt()))
                 .thenReturn(List.of());
+        org.mockito.Mockito.lenient()
+                .when(documentRetentionClaimer.lockPurgedWithStorageKey(anyInt()))
+                .thenReturn(List.of());
         service = new RetentionPurgeService(
                 properties,
                 claimer,
@@ -131,15 +134,27 @@ class RetentionPurgeServiceTest {
 
         CaseFile caseFile = new CaseFile();
         caseFile.setId(caseId);
-        when(caseFileRepository.findAllByApplicant_KeycloakSubject(eq("sub-1"), any(Pageable.class)))
+        caseFile.setOrganizationId(orgId);
+        when(caseFileRepository.findAllByOrganizationIdAndApplicant_KeycloakSubject(
+                        eq(orgId), eq("sub-1"), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(caseFile)));
         when(entityManager.createNativeQuery(anyString())).thenReturn(nativeQuery);
         when(nativeQuery.setParameter(eq("id"), eq(caseId))).thenReturn(nativeQuery);
+        when(nativeQuery.setParameter(eq("organizationId"), eq(orgId))).thenReturn(nativeQuery);
         when(nativeQuery.executeUpdate()).thenReturn(1);
 
         CaseDocument document = new CaseDocument();
+        document.setId(UUID.randomUUID());
+        document.setOrganizationId(orgId);
+        document.setRequirementCode("PASSPORT");
+        document.setOriginalFilename("passeport.jpg");
+        document.setSha256("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        document.setStorageKey("org/case/passport");
+        document.setSizeBytes(12);
         document.setExtractedFieldsCipher(new byte[] {1, 2, 3});
+        document.setDocumentValidations(new HashMap<>(Map.of("mrz_valid", "PASS")));
         when(caseDocumentRepository.findByCaseFile_IdOrderByCreatedAtAsc(caseId)).thenReturn(List.of(document));
+        when(objectStorage.exists("org/case/passport")).thenReturn(true, false);
 
         Applicant applicant = new Applicant();
         applicant.setEmail("a@b.c");
@@ -153,6 +168,13 @@ class RetentionPurgeServiceTest {
         assertThat(request.getStatus()).isEqualTo(DataDeletionStatus.COMPLETED);
         assertThat(request.getCompletedAt()).isNotNull();
         assertThat(document.getExtractedFieldsCipher()).isNull();
+        assertThat(document.isContentPurged()).isTrue();
+        assertThat(document.getOriginalFilename()).isEqualTo("purged");
+        assertThat(document.getSha256()).isEmpty();
+        assertThat(document.getStorageKey()).isNull();
+        assertThat(document.getDocumentValidations()).isEmpty();
+        verify(objectStorage).delete("org/case/passport");
+        verify(caseDocumentRepository).saveAndFlush(document);
         assertThat(applicant.getEmail()).isNull();
         assertThat(applicant.getDisplayName()).isEqualTo("anonymized");
         assertThat(applicant.getKeycloakSubject()).isNull();

@@ -129,8 +129,13 @@ class DocumentReviewServiceTest {
 
         assertThatThrownBy(() -> service.accept(caseId, documentId))
                 .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getMessageKey())
-                .isEqualTo("error.document.content_purged");
+                .satisfies(ex -> {
+                    BusinessException business = (BusinessException) ex;
+                    org.assertj.core.api.Assertions.assertThat(business.getMessageKey())
+                            .isEqualTo("error.document.content_purged");
+                    org.assertj.core.api.Assertions.assertThat(business.getStatus())
+                            .isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                });
         verify(auditLogService, never()).record(any(), any(), any(), any());
     }
 
@@ -235,7 +240,8 @@ class DocumentReviewServiceTest {
                 Map.of(),
                 null,
                 null,
-                Instant.now());
+                Instant.now(),
+                false);
     }
 
     private static void authenticateAsAgent() {

@@ -39,12 +39,13 @@ public class DocumentResponseFactory {
                 0L,
                 "",
                 response.status(),
-                response.duplicateHash(),
+                false,
                 response.reviewMessageKey(),
                 Map.of(),
-                response.documentValidations(),
+                Map.of(),
                 response.aiConfidence(),
                 response.extractionSource(),
-                response.createdAt());
+                response.createdAt(),
+                true);
     }
 }

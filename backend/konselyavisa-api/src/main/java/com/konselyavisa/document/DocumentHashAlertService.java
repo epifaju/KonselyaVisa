@@ -55,7 +55,15 @@ public class DocumentHashAlertService {
         if (documents.isEmpty()) {
             return List.of();
         }
-        List<String> hashes = documents.stream().map(CaseDocument::getSha256).distinct().toList();
+        List<String> hashes = documents.stream()
+                .filter(document -> !document.isContentPurged())
+                .map(CaseDocument::getSha256)
+                .filter(hash -> hash != null && !hash.isBlank())
+                .distinct()
+                .toList();
+        if (hashes.isEmpty()) {
+            return List.of();
+        }
         Map<String, List<CaseDocument>> byHash = caseDocumentRepository
                 .findByOrganizationIdAndSha256In(caseFile.getOrganizationId(), hashes)
                 .stream()
@@ -63,6 +71,9 @@ public class DocumentHashAlertService {
         UUID applicantId = caseFile.getApplicant().getId();
         List<DocumentHashAlertResponse> alerts = new ArrayList<>();
         for (CaseDocument document : documents) {
+            if (document.isContentPurged() || document.getSha256() == null || document.getSha256().isBlank()) {
+                continue;
+            }
             List<DocumentHashMatchResponse> matches = byHash.getOrDefault(document.getSha256(), List.of()).stream()
                     .filter(other -> !other.getCaseFile().getApplicant().getId().equals(applicantId))
                     .collect(Collectors.toMap(

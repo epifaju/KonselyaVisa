@@ -261,6 +261,25 @@ class DocumentServiceTest {
     }
 
     @Test
+    void downloadRejectsPurgedDocument() {
+        UUID documentId = UUID.randomUUID();
+        CaseDocument document = new CaseDocument();
+        document.setId(documentId);
+        document.setContentPurged(true);
+        when(caseService.requireAccessible(caseId)).thenReturn(caseFile);
+        when(caseDocumentRepository.findByIdAndCaseFile_Id(documentId, caseId)).thenReturn(Optional.of(document));
+
+        assertThatThrownBy(() -> service.download(caseId, documentId))
+                .isInstanceOf(BusinessException.class)
+                .satisfies(ex -> {
+                    BusinessException business = (BusinessException) ex;
+                    assertThat(business.getMessageKey()).isEqualTo("error.document.content_purged");
+                    assertThat(business.getStatus()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                });
+        verify(objectStorage, never()).get(any());
+    }
+
+    @Test
     void downloadReadsStorageAndLogsAccess() {
         UUID documentId = UUID.randomUUID();
         CaseDocument document = new CaseDocument();

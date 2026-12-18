@@ -8,6 +8,12 @@
     "action": "Ação",
     "resource": "Recurso",
     "actor": "Ator",
+    "actorRecorded": "Ator registado",
+    "resources": {
+      "CASE": "Processo",
+      "DOCUMENT": "Documento",
+      "PAYMENT": "Pagamento"
+    },
     "actions": {
       "CASE_VIEWED": "Processo consultado",
       "DOCUMENT_DOWNLOADED": "Documento descarregado",

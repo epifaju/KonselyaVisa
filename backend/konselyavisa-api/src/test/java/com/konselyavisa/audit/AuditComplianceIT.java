@@ -167,7 +167,7 @@ class AuditComplianceIT {
                         AuditAction.CASE_VIEWED, "CASE", UUID.randomUUID(), Map.of("passportNumber", "X123456")))
                 .isInstanceOf(BusinessException.class)
                 .extracting(ex -> ((BusinessException) ex).getMessageKey())
-                .isEqualTo("error.case.sensitive_fact_forbidden");
+                .isEqualTo("error.audit.details_forbidden");
     }
 
     @Test

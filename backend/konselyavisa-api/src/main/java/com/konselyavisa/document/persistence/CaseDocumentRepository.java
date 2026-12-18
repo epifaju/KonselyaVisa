@@ -32,6 +32,7 @@ public interface CaseDocumentRepository extends JpaRepository<CaseDocument, UUID
             FROM CaseDocument d
             WHERE d.organizationId = :organizationId
               AND d.sha256 = :sha256
+              AND d.contentPurged = FALSE
               AND d.caseFile.applicant.id <> :applicantId
             """)
     boolean existsDuplicateHash(
@@ -45,6 +46,7 @@ public interface CaseDocumentRepository extends JpaRepository<CaseDocument, UUID
             JOIN FETCH d.caseFile cf
             JOIN FETCH cf.applicant
             WHERE d.organizationId = :organizationId
+              AND d.contentPurged = FALSE
               AND d.sha256 IN :hashes
             """)
     List<CaseDocument> findByOrganizationIdAndSha256In(

@@ -52,6 +52,10 @@ public interface CaseFileRepository extends JpaRepository<CaseFile, UUID> {
             })
     Page<CaseFile> findAllByApplicant_KeycloakSubject(String keycloakSubject, Pageable pageable);
 
+    @EntityGraph(attributePaths = {"applicant"})
+    Page<CaseFile> findAllByOrganizationIdAndApplicant_KeycloakSubject(
+            UUID organizationId, String keycloakSubject, Pageable pageable);
+
     @Override
     @EntityGraph(
             attributePaths = {

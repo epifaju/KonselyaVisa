@@ -144,7 +144,7 @@ public class DocumentService {
         CaseDocument document = caseDocumentRepository
                 .findByIdAndCaseFile_Id(documentId, caseId)
                 .orElseThrow(() -> BusinessException.notFound("error.document.not_found"));
-        if (document.isContentPurged()) {
+        if (document.isContentPurged() || document.getStorageKey() == null || document.getStorageKey().isBlank()) {
             throw BusinessException.notFound("error.document.content_purged");
         }
         byte[] bytes = objectStorage.get(document.getStorageKey());

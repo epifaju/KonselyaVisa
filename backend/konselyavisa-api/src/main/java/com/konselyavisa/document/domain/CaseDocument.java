@@ -41,10 +41,10 @@ public class CaseDocument extends TenantAwareEntity {
     @Column(name = "size_bytes", nullable = false)
     private long sizeBytes;
 
-    @Column(nullable = false, length = 64, updatable = false)
+    @Column(nullable = false, length = 64)
     private String sha256;
 
-    @Column(name = "storage_key", nullable = false, length = 500, updatable = false)
+    @Column(name = "storage_key", length = 500)
     private String storageKey;
 
     @Enumerated(EnumType.STRING)

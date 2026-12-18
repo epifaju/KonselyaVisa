@@ -84,6 +84,7 @@ public class RetentionPurgeService {
                     completed++;
                 }
                 purgeDueDocuments();
+                purgeLeftoverPurgedObjects();
                 return completed;
             });
             return purged == null ? 0 : purged;
@@ -100,27 +101,39 @@ public class RetentionPurgeService {
         }
     }
 
+    private void purgeLeftoverPurgedObjects() {
+        List<CaseDocument> leftovers =
+                documentRetentionClaimer.lockPurgedWithStorageKey(properties.getPurgeBatchSize());
+        for (CaseDocument document : leftovers) {
+            purgeDocumentContent(document);
+        }
+    }
+
     private void purgeDocumentContent(CaseDocument document) {
         UUID organizationId = document.getOrganizationId();
+        UUID previousOrg = TenantContext.getOrganizationId();
         TenantContext.setOrganizationId(organizationId);
         try {
-            if (document.getStorageKey() != null) {
-                if (objectStorage.exists(document.getStorageKey())) {
-                    objectStorage.delete(document.getStorageKey());
+            String storageKey = document.getStorageKey();
+            if (storageKey != null && !storageKey.isBlank()) {
+                if (objectStorage.exists(storageKey)) {
+                    objectStorage.delete(storageKey);
                 }
-                if (objectStorage.exists(document.getStorageKey())) {
+                if (objectStorage.exists(storageKey)) {
                     throw new IllegalStateException("Document object still present after retention purge");
                 }
             }
-            document.setExtractedFieldsCipher(null);
-            document.setContentPurged(true);
+            if (document.isContentPurged() && (storageKey == null || storageKey.isBlank())) {
+                return;
+            }
+            redactPurgedDocument(document);
             caseDocumentRepository.saveAndFlush(document);
             log.info(
                     "Document content purged documentId={} requirementCode={}",
                     document.getId(),
                     document.getRequirementCode());
         } finally {
-            TenantContext.setOrganizationId(null);
+            TenantContext.setOrganizationId(previousOrg);
         }
     }
 
@@ -130,13 +143,17 @@ public class RetentionPurgeService {
         TenantContext.setOrganizationId(organizationId);
         try {
             List<CaseFile> cases = caseFileRepository
-                    .findAllByApplicant_KeycloakSubject(subject, Pageable.unpaged())
+                    .findAllByOrganizationIdAndApplicant_KeycloakSubject(
+                            organizationId, subject, Pageable.unpaged())
                     .getContent();
             for (CaseFile caseFile : cases) {
-                clearCaseFacts(caseFile.getId());
+                if (!organizationId.equals(caseFile.getOrganizationId())) {
+                    continue;
+                }
+                clearCaseFacts(caseFile.getId(), organizationId);
                 for (CaseDocument document :
                         caseDocumentRepository.findByCaseFile_IdOrderByCreatedAtAsc(caseFile.getId())) {
-                    document.setExtractedFieldsCipher(null);
+                    purgeDocumentContent(document);
                 }
             }
             applicantRepository
@@ -155,6 +172,19 @@ public class RetentionPurgeService {
         }
     }
 
+    private static void redactPurgedDocument(CaseDocument document) {
+        document.setOriginalFilename("purged");
+        document.setSha256("");
+        document.setStorageKey(null);
+        document.setSizeBytes(0);
+        document.setDuplicateHash(false);
+        document.setExtractedFieldsCipher(null);
+        document.setDocumentValidations(new HashMap<>());
+        document.setAiConfidence(null);
+        document.setExtractionSource(null);
+        document.setContentPurged(true);
+    }
+
     private void anonymizeApplicant(Applicant applicant) {
         applicant.setEmail(null);
         applicant.setDisplayName("anonymized");
@@ -163,10 +193,12 @@ public class RetentionPurgeService {
         applicantRepository.saveAndFlush(applicant);
     }
 
-    private void clearCaseFacts(UUID caseId) {
+    private void clearCaseFacts(UUID caseId, UUID organizationId) {
         entityManager
-                .createNativeQuery("UPDATE cases SET applicant_facts = '{}'::jsonb WHERE id = :id")
+                .createNativeQuery(
+                        "UPDATE cases SET applicant_facts = '{}'::jsonb WHERE id = :id AND organization_id = :organizationId")
                 .setParameter("id", caseId)
+                .setParameter("organizationId", organizationId)
                 .executeUpdate();
     }
 }

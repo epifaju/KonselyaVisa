@@ -89,6 +89,8 @@ konselyavisa:
     access-key: ${KONSELYAVISA_STORAGE_ACCESS_KEY:${MINIO_ROOT_USER:minio}}
     secret-key: ${KONSELYAVISA_STORAGE_SECRET_KEY:${MINIO_ROOT_PASSWORD:minioDevPass1}}
     auto-create-bucket: true
+    sse-startup-check: true
+    sse-rewrite-on-startup: ${KONSELYAVISA_STORAGE_SSE_REWRITE_ON_STARTUP:false}
   outbox:
     enabled: true
     poll-ms: 5000

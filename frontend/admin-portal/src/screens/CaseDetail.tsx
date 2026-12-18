@@ -218,7 +218,9 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="font-medium text-foreground">{doc.requirementCode}</p>
-                  <p className="text-muted-foreground">{doc.originalFilename}</p>
+                  <p className="text-muted-foreground">
+                    {doc.contentPurged ? t("case.contentPurged") : doc.originalFilename}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={documentBadge(doc.status)}>{t(`status.document.${doc.status}`)}</Badge>
@@ -228,6 +230,9 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
                 </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-2">
+                {doc.contentPurged ? (
+                  <p className="text-caption text-muted-foreground">{t("error.document.content_purged")}</p>
+                ) : (
                 <Button
                   type="button"
                   size="sm"
@@ -236,7 +241,8 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
                 >
                   {t("case.download")}
                 </Button>
-                {caseOpen && doc.status !== "REPLACED" && doc.status !== "REJECTED" ? (
+                )}
+                {caseOpen && !doc.contentPurged && doc.status !== "REPLACED" && doc.status !== "REJECTED" ? (
                   <>
                     <Button type="button" size="sm" variant="success" onClick={() => accept.mutate(doc.id)}>
                       {t("case.accept")}
@@ -246,18 +252,18 @@ export function CaseDetail({ token, caseId, onBack, onOpenCase }: Props) {
                     </Button>
                   </>
                 ) : null}
-                {caseOpen && (doc.status === "UPLOADED" || doc.status === "CORRECTION_REQUESTED") ? (
+                {caseOpen && !doc.contentPurged && (doc.status === "UPLOADED" || doc.status === "CORRECTION_REQUESTED") ? (
                   <Button type="button" size="sm" variant="outline" onClick={() => setRejectDocId(doc.id)}>
                     {t("case.reject")}
                   </Button>
                 ) : null}
-                {caseOpen ? (
+                {caseOpen && !doc.contentPurged ? (
                   <Button type="button" size="sm" variant="outline" onClick={() => setExtractionDocId(doc.id)}>
                     {t("case.extraction.action")}
                   </Button>
                 ) : null}
               </div>
-              {doc.extractionSource ? (
+              {doc.extractionSource && !doc.contentPurged ? (
                 <p className="mt-2 text-caption text-muted-foreground">
                   {t("case.extraction.saved", { source: doc.extractionSource })}
                 </p>

@@ -20,8 +20,11 @@ import com.konselyavisa.dossier.api.CreateCaseRequest;
 import com.konselyavisa.organization.DemoOrganization;
 import com.konselyavisa.privacy.domain.OrganizationDpaAgreement;
 import com.konselyavisa.privacy.domain.OrganizationDpaStatus;
+import com.konselyavisa.privacy.persistence.DocumentRetentionClaimer;
 import com.konselyavisa.privacy.persistence.OrganizationDpaAgreementRepository;
 import com.konselyavisa.tenancy.TenantContext;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -108,6 +111,9 @@ class DocumentRetentionIT {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
@@ -165,20 +171,43 @@ class DocumentRetentionIT {
             CaseDocument purgedPhoto = caseDocumentRepository.findById(photo.id()).orElseThrow();
             CaseDocument keptPassport = caseDocumentRepository.findById(passport.id()).orElseThrow();
             assertThat(purgedPhoto.isContentPurged()).isTrue();
+            assertThat(purgedPhoto.getOriginalFilename()).isEqualTo("purged");
+            assertThat(purgedPhoto.getSha256()).isEmpty();
+            assertThat(purgedPhoto.getStorageKey()).isNull();
+            assertThat(purgedPhoto.getSizeBytes()).isZero();
+            assertThat(purgedPhoto.getDocumentValidations()).isEmpty();
             assertThat(keptPassport.isContentPurged()).isFalse();
             assertThat(objectStorage.exists(photoDoc.getStorageKey())).isFalse();
             assertThat(objectStorage.exists(passportDoc.getStorageKey())).isTrue();
         });
         assertThatThrownBy(() -> documentService.download(created.id(), photo.id()))
                 .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getMessageKey())
-                .isEqualTo("error.document.content_purged");
+                .satisfies(ex -> {
+                    BusinessException business = (BusinessException) ex;
+                    assertThat(business.getMessageKey()).isEqualTo("error.document.content_purged");
+                    assertThat(business.getStatus()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                });
         authenticate("agent-retention", "ROLE_AGENT");
         assertThatThrownBy(() -> documentExtractionService.saveManual(
                         created.id(), photo.id(), new SaveDocumentExtractionRequest(Map.of("given_name", "Awa"), null)))
                 .isInstanceOf(BusinessException.class)
-                .extracting(ex -> ((BusinessException) ex).getMessageKey())
-                .isEqualTo("error.document.content_purged");
+                .satisfies(ex -> {
+                    BusinessException business = (BusinessException) ex;
+                    assertThat(business.getMessageKey()).isEqualTo("error.document.content_purged");
+                    assertThat(business.getStatus()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND);
+                });
+    }
+
+    @Test
+    void retentionClaimRequiresPlatformAdminElevation() {
+        DocumentRetentionClaimer claimer = new DocumentRetentionClaimer();
+        org.springframework.test.util.ReflectionTestUtils.setField(
+                claimer, "entityManager", entityManager);
+        TenantContext.setPlatformAdmin(false);
+        TenantContext.setOrganizationId(DemoOrganization.ID);
+        assertThatThrownBy(() -> claimer.lockDue(Instant.now(), 10))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("platform-admin elevation");
     }
 
     private static void authenticate(String subject, String role) {

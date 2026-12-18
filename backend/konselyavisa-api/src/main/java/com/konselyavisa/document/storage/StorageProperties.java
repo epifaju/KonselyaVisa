@@ -12,6 +12,7 @@ public class StorageProperties {
     private String secretKey = "minioDevPass1";
     private boolean autoCreateBucket = true;
     private boolean sseStartupCheck = true;
+    private boolean sseRewriteOnStartup = false;
 
     public String getEndpoint() {
         return endpoint;
@@ -67,5 +68,13 @@ public class StorageProperties {
 
     public void setSseStartupCheck(boolean sseStartupCheck) {
         this.sseStartupCheck = sseStartupCheck;
+    }
+
+    public boolean isSseRewriteOnStartup() {
+        return sseRewriteOnStartup;
+    }
+
+    public void setSseRewriteOnStartup(boolean sseRewriteOnStartup) {
+        this.sseRewriteOnStartup = sseRewriteOnStartup;
     }
 }

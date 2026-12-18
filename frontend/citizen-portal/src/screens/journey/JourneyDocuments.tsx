@@ -48,7 +48,7 @@ export function JourneyDocuments({
             ) : (
               <p className="mt-1 text-body-sm text-muted-foreground">{t("journey.missing")}</p>
             )}
-            {existing ? (
+            {existing && !existing.contentPurged ? (
               <button
                 type="button"
                 className="mt-2 text-body-sm text-primary underline"
@@ -56,6 +56,9 @@ export function JourneyDocuments({
               >
                 {t("journey.viewFile")}
               </button>
+            ) : null}
+            {existing?.contentPurged ? (
+              <p className="mt-2 text-body-sm text-muted-foreground">{t("error.document.content_purged")}</p>
             ) : null}
             {needsFix ? (
               <p className="mt-2 flex items-center gap-2 text-body-sm text-destructive">

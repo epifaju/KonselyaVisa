@@ -22,7 +22,7 @@ Les numéros de passeport et données d’identité extractibles ne sont **pas**
 
 - Accès / portabilité : `GET /api/v1/me/data-export` (JSON, compte authentifié).
 - Effacement : `POST /api/v1/me/data-deletion-request` — planification à `scheduled_anonymize_at` (rétention DPA ou `konselyavisa.privacy.anonymize-after`).
-- Purge : scheduler `RetentionPurgeService` (activé si `konselyavisa.privacy.purge-enabled=true`) — anonymise demandeur + faits dossier + champs extraits, statut `COMPLETED`, outbox `DATA_DELETION_COMPLETED`. Les pièces dont `retention_until` est échu voient leur objet MinIO supprimé (`content_purged`).
+- Purge : scheduler `RetentionPurgeService` (activé si `konselyavisa.privacy.purge-enabled=true`) — à l’échéance d’une demande d’effacement, anonymise le demandeur, vide les faits dossier, **supprime les octets MinIO** des pièces du dossier et rédacte nom de fichier, empreinte, clé de stockage et validations (`content_purged`). Les pièces hors demande d’effacement suivent `retention_until` : à échéance, même suppression d’objet et même rédaction.
 - Opposition / retrait : nouveau dossier exige un nouveau consentement ; le consentement passé reste opposable pour la période d’instruction.
 
 ## Sous-traitants techniques (MVP local / compose)

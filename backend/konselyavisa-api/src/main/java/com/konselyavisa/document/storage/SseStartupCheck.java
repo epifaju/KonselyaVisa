@@ -8,8 +8,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Does not rewrite historical objects. Logs how many bucket objects still lack SSE-S3
- * so operators can run the documented backfill.
+ * Reports historical objects that still lack SSE-S3. When
+ * {@code konselyavisa.storage.sse-rewrite-on-startup=true}, rewrites those objects
+ * in place and fails closed if any remain unencrypted.
  */
 @Component
 @ConditionalOnProperty(
@@ -22,14 +23,26 @@ public class SseStartupCheck implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SseStartupCheck.class);
 
     private final SseObjectMaintenance sseObjectMaintenance;
+    private final StorageProperties properties;
 
-    public SseStartupCheck(SseObjectMaintenance sseObjectMaintenance) {
+    public SseStartupCheck(SseObjectMaintenance sseObjectMaintenance, StorageProperties properties) {
         this.sseObjectMaintenance = sseObjectMaintenance;
+        this.properties = properties;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         try {
+            if (properties.isSseRewriteOnStartup()) {
+                int rewritten = sseObjectMaintenance.rewriteUnencryptedObjects();
+                int remaining = sseObjectMaintenance.countUnencryptedObjects();
+                if (remaining > 0) {
+                    throw new IllegalStateException(
+                            "SSE-S3 rewrite left " + remaining + " unencrypted object(s)");
+                }
+                log.info("SSE-S3 startup rewrite completed; rewritten={}", rewritten);
+                return;
+            }
             int unencrypted = sseObjectMaintenance.countUnencryptedObjects();
             if (unencrypted > 0) {
                 log.warn(
@@ -37,6 +50,9 @@ public class SseStartupCheck implements ApplicationRunner {
                         unencrypted);
             }
         } catch (RuntimeException ex) {
+            if (properties.isSseRewriteOnStartup()) {
+                throw ex;
+            }
             log.warn("SSE-S3 startup check did not complete; unencrypted historical objects may remain");
         }
     }

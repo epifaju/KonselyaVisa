@@ -101,6 +101,7 @@ export type CaseDocument = {
   aiConfidence?: number | null;
   extractionSource?: string | null;
   createdAt?: string;
+  contentPurged?: boolean;
 };
 
 export type Order = {
@@ -195,7 +196,11 @@ export async function downloadDocument(token: string, caseId: string, documentId
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) {
-    throw new ApiError(response.status, response.status === 401 ? "error.session_expired" : "error.http");
+    const json = (await response.json().catch(() => null)) as { messageKey?: string } | null;
+    throw new ApiError(
+      response.status,
+      json?.messageKey ?? (response.status === 401 ? "error.session_expired" : "error.http"),
+    );
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);

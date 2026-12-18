@@ -187,6 +187,25 @@ class OrganizationServiceTest {
     }
 
     @Test
+    void updateStripsRuntimeMockPaymentEnabledBeforePersist() {
+        TenantContext.setOrganizationId(orgId);
+        Organization organization = organization();
+        organization.getSettings().getSettings().put("mockPaymentEnabled", true);
+        when(organizationRepository.findById(orgId)).thenReturn(Optional.of(organization));
+        when(organizationMapper.toResponse(organization))
+                .thenReturn(org.mockito.Mockito.mock(OrganizationResponse.class));
+
+        service.update(
+                orgId,
+                new UpdateOrganizationRequest(
+                        null, null, null, Map.of("theme", "green", "mockPaymentEnabled", true), null));
+
+        assertThat(organization.getSettings().getSettings())
+                .containsEntry("theme", "green")
+                .doesNotContainKey("mockPaymentEnabled");
+    }
+
+    @Test
     void updateChecksMockAgainstTargetOrganization() {
         TenantContext.setPlatformAdmin(true);
         TenantContext.setOrganizationId(UUID.randomUUID());
